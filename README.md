@@ -15,7 +15,7 @@
 
 ## 목차
 
-1. [준비물](#1-준비물)
+1. [준비하기 (VS Code · Python 설치)](#1-준비하기-vs-code--python-설치)
 2. [내려받기](#2-내려받기)
 3. [실행하기](#3-실행하기)
 4. [처음 설정 (한 번만)](#4-처음-설정-한-번만)
@@ -27,70 +27,173 @@
 
 ---
 
-## 1. 준비물
+## 1. 준비하기 (VS Code · Python 설치)
+
+이 안내는 **Windows 10/11 + VS Code 터미널** 기준입니다. 설치부터 실행까지 모두 VS Code 터미널에 명령어를 붙여 넣어 진행합니다.
 
 | 준비물 | 설명 |
 |---|---|
-| Python 3.10 이상 | 아래 "Python 설치"를 보세요. 이미 있으면 넘어갑니다. |
+| Windows 10 또는 11 | |
+| VS Code | 아래 1-1에서 설치합니다. |
 | API Key 하나 | OpenAI(GPT) 또는 Anthropic(Claude) 중 하나. 1~2주차 수업에서 쓰던 키를 그대로 씁니다. |
-| 인터넷 연결 | 처음 실행할 때 패키지를 내려받고, AI를 부를 때 씁니다. |
+| 인터넷 연결 | 설치할 때와 AI를 부를 때 씁니다. |
 | 브라우저 | Chrome 또는 Edge를 권장합니다. |
 
-### Python 설치
+### 1-1. VS Code 설치하고 터미널 열기
 
-먼저 이미 설치돼 있는지 확인합니다.
+1. https://code.visualstudio.com 에서 **Download for Windows**를 눌러 설치합니다. 설치 중 나오는 체크 항목은 기본값 그대로 두고 **다음**을 누르면 됩니다.
+2. VS Code를 엽니다.
+3. 키보드에서 **`Ctrl` + `` ` ``** 를 누릅니다. (`` ` `` 는 키보드 왼쪽 위, `Esc` 아래 `1` 왼쪽에 있는 키입니다.)
+   메뉴에서 열려면 **보기(View) → 터미널(Terminal)** 을 누릅니다.
+4. 화면 아래에 터미널이 열립니다. 맨 앞 글자로 어떤 터미널인지 알 수 있습니다.
 
-- **Windows**: 시작 메뉴에서 `cmd`를 검색해 **명령 프롬프트**를 열고 `python --version` 입력
-- **Mac**: **터미널**을 열고 `python3 --version` 입력
+   | 보이는 모양 | 터미널 종류 |
+   |---|---|
+   | `PS C:\Users\사용자이름>` | PowerShell (VS Code 기본값) |
+   | `C:\Users\사용자이름>` | cmd (명령 프롬프트) |
 
-`Python 3.10` 이상(예: `Python 3.12.4`)이 나오면 설치는 건너뜁니다. 오류가 나거나 버전이 낮으면 설치합니다.
+   **어느 쪽이어도 괜찮습니다.** 이 README의 명령어는 두 터미널에서 똑같이 동작합니다.
 
-**Windows**
-1. https://www.python.org/downloads/ 에서 노란색 **Download Python** 버튼을 누릅니다.
-2. 설치 첫 화면 아래쪽의 **Add python.exe to PATH**를 **꼭 체크**하고 **Install Now**를 누릅니다.
-3. 설치가 끝나면 열려 있던 명령 프롬프트를 닫고 새로 열어 `python --version`을 다시 확인합니다.
+> 명령어 입력 방법: 아래 회색 상자의 명령어를 복사해 터미널에 붙여 넣고(`Ctrl+V` 또는 마우스 오른쪽 클릭) `Enter`를 누릅니다. 상자에 여러 줄이 있으면 **한 줄씩** 붙여 넣고 실행합니다.
 
-**Mac**
-1. https://www.python.org/downloads/ 에서 macOS용 설치 파일을 받아 설치합니다.
-2. 설치가 끝나면 열리는 폴더에서 `Install Certificates.command`를 한 번 더블클릭합니다.
+### 1-2. Python 설치 확인
+
+터미널에 입력합니다.
+
+```
+python --version
+```
+
+| 결과 | 다음 할 일 |
+|---|---|
+| `Python 3.10` 이상 (예: `Python 3.12.8`) | 이미 설치되어 있습니다. **1-4**로 갑니다. |
+| `Python 3.9` 이하 | 1-3에서 새 버전을 설치합니다. |
+| 아무것도 안 나옴, 오류, 또는 Microsoft Store가 열림 | Python이 없습니다. 1-3에서 설치합니다. (Store가 열렸으면 닫습니다.) |
+
+### 1-3. Python 설치 (터미널에서)
+
+Windows에 들어 있는 설치 도구(`winget`)로 설치합니다. 아래 명령어는 **한 줄**입니다. 통째로 복사해 붙여 넣으세요.
+
+```
+winget install -e --id Python.Python.3.12 --source winget --accept-source-agreements --accept-package-agreements --override "/passive InstallAllUsers=0 PrependPath=1 Include_launcher=0"
+```
+
+- 작은 설치 진행 창이 잠깐 떴다가 사라집니다. 터미널에 `설치 성공` 또는 `Successfully installed`가 나오면 끝입니다.
+- `PrependPath=1`이 "Add python.exe to PATH"를 체크한 것과 같습니다. 그래서 `python` 명령으로 바로 쓸 수 있습니다.
+
+> `winget`을 찾을 수 없다는 오류가 나면 [문제 해결](#8-문제-해결)의 첫 줄을 보세요.
+
+### 1-4. Git 설치 (터미널에서)
+
+수업 코드를 내려받고, 나중에 새 버전을 받을 때 씁니다. 먼저 있는지 확인합니다.
+
+```
+git --version
+```
+
+`git version 2.xx...`가 나오면 이미 있으니 **1-5**로 갑니다. 오류가 나면 설치합니다.
+
+```
+winget install -e --id Git.Git --source winget --accept-source-agreements --accept-package-agreements
+```
+
+- "이 앱이 디바이스를 변경하도록 허용하시겠어요?" 창이 뜨면 **예**를 누릅니다.
+- 회사 PC라 관리자 권한이 없어서 설치가 안 되면 Git 없이도 됩니다. 2번의 **방법 B**로 내려받으세요.
+
+### 1-5. VS Code 다시 열기 (꼭 하세요)
+
+새로 설치한 Python·Git은 **VS Code를 완전히 껐다가 다시 열어야** 터미널에서 인식됩니다.
+
+1. VS Code 창을 모두 닫습니다. (열린 창이 여러 개면 전부 닫습니다.)
+2. VS Code를 다시 열고 `Ctrl` + `` ` `` 로 터미널을 엽니다.
+3. 확인합니다.
+
+```
+python --version
+git --version
+```
+
+`Python 3.12.x`와 `git version 2.xx`가 나오면 준비가 끝났습니다.
+여전히 안 나오면 컴퓨터를 한 번 재시작하고 다시 확인합니다.
 
 ---
 
 ## 2. 내려받기
 
-**방법 A — ZIP으로 받기 (git을 모르면 이 방법)**
-1. https://github.com/arc-0517/KB-agent-builder 에 들어갑니다.
-2. 초록색 **Code** 버튼 → **Download ZIP**을 누릅니다.
-3. 받은 ZIP 파일을 원하는 곳(예: 바탕화면)에 **압축 해제**합니다.
-   - ZIP 안에서 바로 실행하지 말고, 꼭 압축을 푼 폴더에서 실행하세요.
-   - 폴더 이름은 `KB-agent-builder-main`처럼 나옵니다. 그대로 써도 됩니다.
+수업 폴더는 `C:\kb-class`로 만듭니다. 한글이나 OneDrive가 들어간 경로에서는 설치 오류가 날 수 있어서 짧은 영어 경로를 씁니다.
 
-**방법 B — git으로 받기**
-```bash
+터미널에서 아래를 **한 줄씩** 실행합니다.
+
+```
+mkdir C:\kb-class
+cd C:\kb-class
+```
+
+> `mkdir`에서 "이미 있습니다" 오류가 나면 폴더가 있다는 뜻이니 무시하고 다음 줄로 갑니다.
+>
+> cmd에서 터미널 위치가 `D:\...`처럼 C 드라이브가 아니면 `cd C:\kb-class`가 이동하지 않습니다. 이때는 `C:`를 먼저 입력하고 `Enter`를 누른 뒤 다시 `cd C:\kb-class`를 입력합니다.
+
+**방법 A — Git으로 받기 (권장)**
+
+```
 git clone https://github.com/arc-0517/KB-agent-builder.git
 cd KB-agent-builder
 ```
-나중에 새 버전이 나오면 그 폴더에서 `git pull` 한 번이면 됩니다. (내 설정과 프로젝트는 `data/` 폴더에 있어서 지워지지 않습니다.)
+
+나중에 강사가 새 버전을 올렸다고 하면, 이 폴더에서 `git pull` 한 줄이면 됩니다. (내 설정과 프로젝트는 `data/` 폴더에 있어서 지워지지 않습니다.)
+
+**방법 B — Git 없이 ZIP으로 받기**
+
+```
+curl.exe -L -o KB-agent-builder.zip https://github.com/arc-0517/KB-agent-builder/archive/refs/heads/main.zip
+tar -xf KB-agent-builder.zip
+cd KB-agent-builder-main
+```
+
+> PowerShell에서는 `curl` 대신 꼭 **`curl.exe`** 라고 써야 합니다. (위 명령어 그대로 쓰면 됩니다.)
+
+**확인:** 아래를 입력했을 때 `run.py`, `README.md`, `app`, `web` 등이 보이면 성공입니다.
+
+```
+dir
+```
 
 ---
 
 ## 3. 실행하기
 
-| 운영체제 | 실행 방법 |
-|---|---|
-| Windows | 폴더 안의 **`start_windows.bat`** 을 더블클릭 |
-| Mac | 폴더 안의 **`start_mac.command`** 를 더블클릭 |
-| 터미널에서 | 폴더로 이동한 뒤 `python run.py` (맥은 `python3 run.py`) |
+2번에서 이동한 폴더(`C:\kb-class\KB-agent-builder`, ZIP으로 받았다면 `C:\kb-class\KB-agent-builder-main`)에서 실행합니다.
 
-- **처음 실행할 때만** 필요한 패키지를 설치하느라 3~5분쯤 걸립니다. 검은 창에 설치 과정이 지나갑니다. 창을 닫지 말고 기다립니다.
-- 준비가 끝나면 브라우저가 자동으로 열립니다. 안 열리면 검은 창에 나온 주소(보통 `http://127.0.0.1:8765`)를 브라우저 주소창에 직접 입력합니다.
-- 두 번째부터는 몇 초 만에 열립니다.
-- **끄는 법:** 검은 창을 닫거나, 검은 창에서 `Ctrl+C`를 누릅니다. 앱을 쓰는 동안에는 검은 창을 닫지 마세요.
+```
+python run.py
+```
 
-> **Windows**에서 "Windows의 PC 보호" 파란 창이 뜨면 **추가 정보 → 실행**을 누릅니다.
->
-> **Mac**에서 "확인되지 않은 개발자" 경고가 나오면 파일을 **오른쪽 클릭 → 열기**를 누릅니다.
-> "권한이 없습니다"가 나오면 터미널에서 폴더로 이동해 `chmod +x start_mac.command` 를 한 번 실행합니다.
+- **처음 실행할 때만** 필요한 패키지를 설치하느라 3~5분쯤 걸립니다. 터미널에 설치 과정이 지나갑니다. 끝날 때까지 기다립니다.
+- 준비가 끝나면 브라우저가 자동으로 열립니다. 안 열리면 터미널에 나온 주소(보통 `http://127.0.0.1:8765`)를 `Ctrl`을 누른 채 클릭하거나, 브라우저 주소창에 직접 입력합니다.
+- 앱을 쓰는 동안에는 **터미널에서 앱이 계속 돌아가고 있어야** 합니다. 이 터미널에는 다른 명령어를 입력하지 마세요.
+- **끄는 법:** 터미널을 클릭하고 `Ctrl` + `C`를 누릅니다.
+
+### 다음에 다시 실행할 때
+
+1. VS Code를 열고 **파일(File) → 폴더 열기(Open Folder)** 에서 `C:\kb-class\KB-agent-builder`를 엽니다.
+   - "이 폴더의 작성자를 신뢰하십니까?" 창이 뜨면 **예, 작성자를 신뢰합니다**를 누릅니다.
+2. `Ctrl` + `` ` `` 로 터미널을 엽니다. 폴더를 열어 두었으므로 터미널이 이미 그 폴더에 있습니다.
+3. `python run.py`를 입력합니다. 두 번째부터는 몇 초 만에 열립니다.
+
+> 폴더를 열지 않았다면 터미널에서 `cd C:\kb-class\KB-agent-builder`로 먼저 이동합니다.
+
+<details>
+<summary>Mac을 쓰는 경우</summary>
+
+1. https://www.python.org/downloads/ 에서 macOS용 Python을 설치하고, 설치 후 열리는 폴더에서 `Install Certificates.command`를 더블클릭합니다.
+2. VS Code 터미널에서 아래를 차례로 실행합니다.
+   ```
+   mkdir -p ~/kb-class && cd ~/kb-class
+   git clone https://github.com/arc-0517/KB-agent-builder.git
+   cd KB-agent-builder
+   python3 run.py
+   ```
+</details>
 
 ---
 
@@ -223,12 +326,13 @@ python 받은파일.py
 
 | 증상 | 해결 |
 |---|---|
-| 더블클릭하면 "Python was not found" | Python을 설치하고, 설치할 때 **Add python.exe to PATH**를 체크했는지 확인합니다. 설치 후 다시 실행합니다. |
-| "Python 3.10 이상이 필요합니다" | python.org에서 새 버전을 설치합니다. |
-| "패키지 설치에 실패했습니다" | 인터넷 연결을 확인합니다. 사내망이면 프록시가 필요할 수 있습니다: 명령 프롬프트에서 `set HTTPS_PROXY=http://프록시주소:포트` 후 `python run.py`. 다시 실행하면 이어서 설치합니다. |
-| 검은 창이 잠깐 떴다가 바로 꺼짐 | 명령 프롬프트(맥은 터미널)를 열고 폴더로 이동해 `python run.py`(맥은 `python3 run.py`)로 실행하면 오류 메시지를 볼 수 있습니다. |
-| 브라우저가 안 열림 | 검은 창에 나온 주소(`http://127.0.0.1:8765` 등)를 브라우저에 직접 입력합니다. |
-| "앱 서버에 연결하지 못했습니다" | 검은 창이 닫혔습니다. 실행 파일을 다시 더블클릭합니다. |
+| `winget`을 찾을 수 없음 (`'winget'은(는) ... 아닙니다` / `The term 'winget' is not recognized`) | Microsoft Store에서 **앱 설치 관리자(App Installer)** 를 업데이트한 뒤 VS Code를 다시 엽니다. 회사 PC라 막혀 있으면 https://www.python.org/downloads/ 에서 설치 파일을 받아 실행하고, 첫 화면 아래 **Add python.exe to PATH**를 **꼭 체크**한 뒤 **Install Now**를 누릅니다. |
+| 설치했는데 `python --version`에서 Microsoft Store가 열리거나 "Python was not found" | VS Code를 **완전히 닫았다가 다시** 엽니다(1-5). 그래도 같으면 컴퓨터를 재시작합니다. 그래도 같으면 Windows **설정 → 앱 → 고급 앱 설정 → 앱 실행 별칭**에서 `python.exe`, `python3.exe` 두 개를 **끔**으로 바꿉니다. |
+| `git`을 찾을 수 없음 | Git 설치 후 VS Code를 다시 열었는지 확인합니다. Git 설치가 안 되면 2번의 **방법 B(ZIP)** 로 받습니다. |
+| "Python 3.10 이상이 필요합니다" | 1-3의 명령어로 Python 3.12를 설치하고 VS Code를 다시 엽니다. |
+| "패키지 설치에 실패했습니다" | 인터넷 연결을 확인합니다. 사내망이면 프록시가 필요할 수 있습니다. PowerShell이면 `$env:HTTPS_PROXY="http://프록시주소:포트"`, cmd면 `set HTTPS_PROXY=http://프록시주소:포트`를 입력한 뒤 다시 `python run.py`. 다시 실행하면 이어서 설치합니다. |
+| 브라우저가 안 열림 | 터미널에 나온 주소(`http://127.0.0.1:8765` 등)를 브라우저에 직접 입력합니다. 8765가 이미 쓰이고 있으면 8766처럼 다른 번호가 나오니 터미널에 나온 주소를 그대로 씁니다. |
+| "앱 서버에 연결하지 못했습니다" | 앱이 꺼졌습니다(터미널을 닫았거나 `Ctrl+C`를 눌렀음). 앱 폴더에서 `python run.py`를 다시 실행합니다. |
 | "API Key가 올바르지 않습니다" | 설정에서 키를 다시 붙여 넣고 **연결 확인**을 누릅니다. 앞뒤 공백이 들어가지 않았는지 확인합니다. |
 | "모델을 찾을 수 없습니다" / "권한이 없습니다" | 설정에서 **연결 확인**을 눌러 내 키로 쓸 수 있는 모델 목록을 다시 불러와 고릅니다. |
 | "AI 서버에 연결하지 못했습니다" | 인터넷 연결, 사내망이면 OpenAI·Anthropic 접속이 허용되는지 확인합니다. |
