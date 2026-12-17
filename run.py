@@ -17,7 +17,21 @@ import webbrowser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-VENV = ROOT / ".venv"
+
+
+def pick_venv() -> Path:
+    """같은 폴더를 Windows와 WSL(리눅스)에서 번갈아 열어도 가상환경이 섞이지 않게 합니다."""
+    base = ROOT / ".venv"
+    if os.name == "nt":
+        if (base / "bin").exists() and not (base / "Scripts").exists():
+            return ROOT / ".venv-win"
+        return base
+    if (base / "Scripts").exists():  # Windows에서 만든 .venv가 이미 있음 → 리눅스용은 따로
+        return ROOT / ".venv-linux"
+    return base
+
+
+VENV = pick_venv()
 REQ = ROOT / "requirements.txt"
 STAMP = VENV / ".requirements.sha256"
 DEFAULT_PORT = 8765
@@ -49,7 +63,7 @@ def check_python() -> None:
 
 
 def create_venv() -> None:
-    say("처음 실행이라 가상환경(.venv)을 만듭니다...")
+    say(f"처음 실행이라 가상환경({VENV.name})을 만듭니다...")
     import venv
     try:
         venv.EnvBuilder(with_pip=True, clear=False).create(VENV)
@@ -61,7 +75,9 @@ def create_venv() -> None:
 
 
 def requirements_hash() -> str:
-    return hashlib.sha256(REQ.read_bytes()).hexdigest()
+    # 운영체제와 Python 버전까지 넣어, 다른 환경에서 설치한 기록을 내 것으로 착각하지 않게 합니다.
+    tag = f"{sys.platform}-{sys.version_info[0]}.{sys.version_info[1]}"
+    return hashlib.sha256(REQ.read_bytes() + tag.encode()).hexdigest()
 
 
 def ensure_packages() -> None:

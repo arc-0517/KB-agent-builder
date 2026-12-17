@@ -1,5 +1,7 @@
 # 가상환경 (run.py가 자동으로 만듭니다)
 .venv/
+.venv-linux/
+.venv-win/
 
 # API Key와 만든 프로젝트 — 각자 컴퓨터에만 저장합니다
 data/
