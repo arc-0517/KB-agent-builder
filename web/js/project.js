@@ -3,7 +3,7 @@ import { h, clear, icon, toast, autoGrow, fmtTime } from "./dom.js";
 import { api, stream } from "./api.js";
 import { md } from "./md.js";
 import { app, hasKey, go } from "./state.js";
-import { renderPanel, TABS, nodeDetail, graphModel } from "./panels.js";
+import { renderPanel, TABS, TAB_HELP, nodeDetail, graphModel } from "./panels.js";
 
 const INTAKE_LABELS = [
   ["users", "사용하는 사람"], ["io", "입력과 결과"], ["systems", "사내 시스템"],
@@ -285,7 +285,7 @@ export function mountProject(root, pid) {
     const keepScroll = prevBody && panel.dataset.tab === view.tab ? prevBody.scrollTop : 0;
     clear(panel);
     const tabs = h("div", { class: "tabs", role: "tablist" }, TABS.map(([id, label]) => {
-      const b = h("button", { class: "tab" + (view.tab === id ? " on" : ""), role: "tab" }, label,
+      const b = h("button", { class: "tab" + (view.tab === id ? " on" : ""), role: "tab", title: TAB_HELP[id] || "" }, label,
         id === "flow" && view.newFlow ? h("span", { class: "new", title: "설계안이 바뀌었습니다" }) : null);
       b.addEventListener("click", () => ctx.setTab(id));
       return b;

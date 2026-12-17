@@ -9,7 +9,8 @@ DESIGN_SCHEMA = """{
   "summary": "무엇을 하는지 한 문장",
   "state_class": "State 클래스 이름 (영문 PascalCase, 예: LoanConsultState)",
   "state": [
-    {"name": "영문 snake_case 칸 이름", "type": "str | int | float | bool | list | dict | messages",
+    {"name": "영문 snake_case 칸 이름", "label": "화면에 보일 한국어 이름, 10자 안팎 (예: 희망 대출금액)",
+     "type": "str | int | float | bool | list | dict | messages",
      "reducer": "없으면 \\"\\", 있으면 \\"operator.add\\" 또는 \\"add_messages\\"",
      "role": "input | internal | output",
      "desc": "무엇을 담는지 + 누가 채우는지 (예: classify 노드가 채움 — 문의 유형)"}

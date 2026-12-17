@@ -81,68 +81,138 @@ function route() {
 }
 
 // ── 홈 ───────────────────────────────────────────────────
-const EXAMPLES = [
-  ["대출 한도 상담", "고객이 대출 한도를 물으면 신용점수와 한도를 조회해 안내하고, 1억 원 이상은 심사역 승인을 받는 상담 에이전트"],
-  ["민원 답변 초안", "고객 민원을 유형별로 분류하고, 유형에 맞는 답변 초안을 쓴 뒤 품질 기준을 통과할 때까지 다듬는 에이전트"],
-  ["해외송금 이상거래 확인", "해외송금 요청이 오면 고객 거래 이력과 이상거래 규칙을 조회하고, 의심 거래는 담당자 확인을 받은 뒤 처리하는 에이전트"],
-  ["상품 약관 비교", "고객이 고른 예금·적금 상품 여러 개의 약관 요약을 각각 조회해 비교하고 추천 의견을 쓰는 에이전트"],
-  ["카드 혜택 상담", "카드 혜택을 상담하면서 고객이 말한 소비 패턴과 선호를 기억해 다음 상담에도 반영하는 챗봇"],
+// 비전공자도 쓸 수 있게: 예시 시나리오로 한 번에 채우기 → 업무 순서대로 적기 → 빠진 내용 체크리스트 → (선택) 세부 항목
+const SCENARIOS = [
+  {
+    title: "대출 한도 상담", sub: "조회 → 금액이 크면 심사역 승인 → 안내",
+    goal: "1. 고객이 대출 한도를 물어보면\n2. 고객정보와 신용점수를 조회해서 대출 가능 한도를 계산하고\n3. 희망 금액이 1억 원 이상이면 심사역의 승인을 받은 뒤\n4. 고객에게 한도 안내문을 써 준다.\n대출과 관계없는 문의는 고객센터로 안내한다.",
+    fields: { name: "대출 한도 상담 에이전트", users: ["영업점 직원"], io: "고객번호, 희망 금액, 고객 문의 → 한도 안내문", systems: "고객정보(CIF), 신용평가(CB), 여신 한도 산출",
+      approval: "금액이 클 때", memory: "필요 없음", rules: "금리·한도를 확정적으로 약속하지 않기, 주민번호는 가리기" },
+  },
+  {
+    title: "카드 분실 신고", sub: "본인 확인 → 카드 정지 → 해외 사용이면 상담원 확인",
+    goal: "1. 고객이 카드 분실을 신고하면\n2. 고객정보를 조회해 본인 확인을 하고\n3. 카드를 정지한 뒤 재발급 방법을 안내한다.\n4. 최근 해외 사용 내역이 있으면 상담원의 확인을 받는다.",
+    fields: { name: "카드 분실 신고 에이전트", users: ["고객"], io: "고객 메시지, 고객번호 → 정지 처리 결과와 재발급 안내", systems: "고객정보, 카드 관리 시스템, 해외 승인 내역 조회",
+      approval: "AI가 판단하기 어려울 때", memory: "필요 없음", rules: "카드번호는 끝 4자리만 보여 주기" },
+  },
+  {
+    title: "민원 답변 초안", sub: "유형 분류 → 초안 작성 → 품질 평가 반복",
+    goal: "1. 고객 민원이 들어오면 유형(수수료, 서비스, 기타)을 분류하고\n2. 민원 이력을 조회해서\n3. 유형에 맞는 답변 초안을 쓴 뒤\n4. 공감 표현·처리 일정·연락처가 들어갔는지 평가해서 통과할 때까지 다시 쓴다.\n5. 최종 발송 전에 담당자가 확인한다.",
+    fields: { name: "민원 답변 초안 에이전트", users: ["본부 담당자"], io: "민원 내용, 고객번호 → 답변 초안", systems: "민원 이력 조회, 답변 규정 검색",
+      approval: "최종 발송 전", memory: "필요 없음", rules: "책임을 단정하지 않기, 공감 표현 넣기" },
+  },
+  {
+    title: "예금 상품 추천", sub: "질문으로 정보 모으기 → 상품 조회 → 추천",
+    goal: "1. 고객이 예금 상품을 물어보면 나이와 가입 목적을 물어보고\n2. 상품 목록을 조회해서 맞는 상품 2~3개를 고른 뒤\n3. 우대 금리 조건은 매뉴얼에서 찾아 함께 알려 준다.\n대화를 이어가며 고객이 앞에서 한 말을 기억한다.",
+    fields: { name: "예금 상품 추천 에이전트", users: ["고객"], io: "고객 질문 → 추천 상품 2~3개와 이유", systems: "예금 상품 목록 조회, 우대금리 매뉴얼 검색",
+      approval: "필요 없음", memory: "대화 이어가기", rules: "수익률을 보장한다고 말하지 않기" },
+  },
+];
+
+// 적은 글에 이런 내용이 있는지 가볍게 확인합니다 (막지는 않습니다)
+const CHECKS = [
+  { label: "무엇이 들어오는지", ex: "예: 고객이 한도를 물어보면", re: /문의|요청|신청|질문|물어|신고|들어오|받으면|받아|접수/ },
+  { label: "어떤 정보를 조회하는지", ex: "예: 신용점수를 조회해서", re: /조회|검색|찾아|확인해|불러|계산/ },
+  { label: "경우에 따라 달라지는 것", ex: "예: 1억 원 이상이면 / 유형에 따라", re: /경우|따라|이상|이하|넘으면|아니면|이면|으면|하면/ },
+  { label: "사람이 확인하는 순간", ex: "예: 심사역의 승인을 받는다 (없으면 생략)", re: /승인|담당자|심사역|상담원|사람|검토|확인을 받|확인한다/ },
+  { label: "최종 결과", ex: "예: 안내문을 써 준다", re: /안내|답변|작성|추천|보고|알려|요약|초안|써 준|정리/ },
 ];
 
 const INTAKE_FIELDS = [
   { key: "name", label: "에이전트 이름", type: "input", placeholder: "예: 대출 한도 상담 에이전트" },
-  { key: "users", label: "사용하는 사람", hint: "누가 쓰는지에 따라 말투와 확인 단계가 달라집니다.", type: "chips", multi: true,
+  { key: "users", label: "누가 쓰나요?", hint: "쓰는 사람에 따라 말투와 확인 단계가 달라집니다. 여러 개 골라도 됩니다.", type: "chips", multi: true,
     options: ["영업점 직원", "고객", "심사역", "본부 담당자"] },
-  { key: "io", label: "입력과 결과", hint: "무엇을 받아서 무엇을 돌려주나요? State의 입력·결과 칸이 됩니다.", type: "input",
+  { key: "io", label: "무엇을 받아서 무엇을 돌려주나요?", hint: "처음에 받는 정보 → 마지막에 돌려줄 결과", term: "State의 입력·결과 칸", type: "input",
     placeholder: "예: 고객번호와 문의 → 한도 안내문" },
-  { key: "systems", label: "연결할 사내 시스템", hint: "Tool이 됩니다. 지금은 LLMToolEmulator가 결과를 대신 만들고, 나중에 실제 API로 바꿉니다.", type: "input",
+  { key: "systems", label: "조회하거나 처리할 사내 시스템", hint: "지금은 실제 시스템 대신 AI가 그럴듯한 예시 결과를 만들어 줍니다. 나중에 실제 시스템으로 바꿀 수 있습니다.", term: "Tool · LLMToolEmulator", type: "input",
     placeholder: "예: 고객정보(CIF), 신용평가(CB), 여신 시스템" },
-  { key: "approval", label: "사람의 확인이 필요한 순간", hint: "Human-in-the-Loop(interrupt)으로 그래프를 멈추는 지점입니다.", type: "chips",
+  { key: "approval", label: "사람이 확인해야 하는 순간", hint: "이 순간에 에이전트가 멈추고 담당자의 결정을 기다립니다.", term: "Human-in-the-Loop · interrupt", type: "chips",
     options: ["필요 없음", "금액이 클 때", "최종 발송 전", "AI가 판단하기 어려울 때"] },
-  { key: "memory", label: "기억해야 할 것", hint: "대화를 이어가거나 고객 정보를 기억하려면 Memory를 씁니다.", type: "chips",
+  { key: "memory", label: "기억해야 할 것", hint: "앞에서 한 대화를 이어가거나, 고객별 정보를 다음 상담에도 쓰려면 고릅니다.", term: "Memory", type: "chips",
     options: ["필요 없음", "대화 이어가기", "고객별 정보 기억"] },
-  { key: "rules", label: "지켜야 할 규칙", hint: "금지 표현, 개인정보 처리 같은 가드레일이 됩니다.", type: "input",
+  { key: "rules", label: "꼭 지켜야 할 규칙", hint: "하면 안 되는 말, 개인정보 처리 같은 안전 규칙입니다.", term: "가드레일", type: "input",
     placeholder: "예: 주민번호는 가리기, 금리를 확정적으로 약속하지 않기" },
 ];
 
 function renderHome() {
   const values = {};
-  const goal = h("textarea", { placeholder: "만들고 싶은 에이전트의 업무 흐름을 적어 주세요.\n예: 고객 문의를 분류해서 한도 문의는 신용 정보를 조회해 안내하고, 큰 금액은 심사역 승인을 받는다.", rows: 3 });
-  autoGrow(goal, 260);
+  const setters = {};
+  const goal = h("textarea", {
+    placeholder: "에이전트가 할 일을 업무 순서대로 적어 주세요.\n\n예)\n1. 고객이 대출 한도를 물어보면\n2. 신용점수를 조회해서 한도를 계산하고\n3. 1억 원 이상이면 심사역의 승인을 받은 뒤\n4. 고객에게 안내문을 써 준다.",
+    rows: 6,
+  });
+  autoGrow(goal, 320);
   const more = h("div", { class: "more", hidden: true });
-  const toggle = h("button", { class: "toggle-more", type: "button" }, "세부 항목", icon("chevronDown", 14));
-  toggle.addEventListener("click", () => { more.hidden = !more.hidden; toggle.classList.toggle("open", !more.hidden); });
+  const toggle = h("button", { class: "toggle-more", type: "button" }, "더 자세히 알려 주기 (선택)", icon("chevronDown", 14));
+  const setMore = (open) => { more.hidden = !open; toggle.classList.toggle("open", open); };
+  toggle.addEventListener("click", () => setMore(more.hidden));
 
   for (const f of INTAKE_FIELDS) {
-    const field = h("div", { class: "field" }, h("div", { class: "flabel" }, f.label), f.hint ? h("div", { class: "hint" }, f.hint) : null);
+    const field = h("div", { class: "field" },
+      h("div", { class: "flabel" }, f.label, f.term ? h("span", { class: "term", title: "수업에서 배운 용어" }, f.term) : null),
+      f.hint ? h("div", { class: "hint" }, f.hint) : null);
     if (f.type === "input") {
       const inp = h("input", { class: "input", placeholder: f.placeholder });
       inp.addEventListener("input", () => { values[f.key] = inp.value; });
+      setters[f.key] = (v) => { inp.value = v || ""; values[f.key] = inp.value; };
       field.append(inp);
     } else {
       const picked = new Set();
       const extra = h("input", { class: "input sm", placeholder: "직접 입력 (선택)" });
       const sync = () => { values[f.key] = [...picked, extra.value.trim()].filter(Boolean).join(", "); };
+      const paint = () => chips.querySelectorAll(".chip").forEach((el) => el.classList.toggle("on", picked.has(el.textContent)));
       const chips = h("div", { class: "chips" }, f.options.map((o) => {
         const c = h("button", { class: "chip", type: "button" }, o);
         c.addEventListener("click", () => {
           if (f.multi) { picked.has(o) ? picked.delete(o) : picked.add(o); }
           else { const had = picked.has(o); picked.clear(); if (!had) picked.add(o); }
-          chips.querySelectorAll(".chip").forEach((el) => el.classList.toggle("on", picked.has(el.textContent)));
+          paint();
           sync();
         });
         return c;
       }));
       extra.addEventListener("input", sync);
+      setters[f.key] = (v) => {
+        picked.clear();
+        const list = Array.isArray(v) ? v : (v ? [v] : []);
+        const rest = [];
+        for (const x of list) (f.options.includes(x) ? picked.add(x) : rest.push(x));
+        extra.value = rest.join(", ");
+        paint();
+        sync();
+      };
       field.append(chips, extra);
     }
     more.append(field);
   }
 
+  // 빠진 내용 체크리스트
+  const checkList = h("ul", { class: "gcheck" });
+  const paintChecks = () => {
+    const t = goal.value;
+    clear(checkList);
+    for (const c of CHECKS) {
+      const ok = c.re.test(t);
+      checkList.append(h("li", { class: ok ? "ok" : "" }, h("span", { class: "dot" }, ok ? icon("check", 12) : null),
+        h("span", null, c.label), ok ? null : h("span", { class: "ex" }, c.ex)));
+    }
+  };
+  goal.addEventListener("input", paintChecks);
+  paintChecks();
+
+  const fillScenario = (sc) => {
+    goal.value = sc.goal;
+    goal.dispatchEvent(new Event("input"));
+    for (const [k, v] of Object.entries(sc.fields)) if (setters[k]) setters[k](v);
+    setMore(true);
+    goal.focus();
+    toast(`'${sc.title}' 예시로 채웠습니다. 내용을 바꿔도 됩니다.`);
+  };
+
   const startBtn = h("button", { class: "btn primary", type: "button" }, "설계 시작", icon("arrowRight", 14));
   const start = async () => {
     const text = goal.value.trim();
-    if (!text) { goal.focus(); toast("만들고 싶은 에이전트를 먼저 적어 주세요"); return; }
+    if (!text) { goal.focus(); toast("에이전트가 할 일을 먼저 적거나, 위의 예시를 골라 주세요"); return; }
     if (!hasKey()) { openSettings("설계를 시작하려면 AI 제공사와 API Key가 필요합니다."); return; }
     startBtn.disabled = true;
     try {
@@ -159,7 +229,7 @@ function renderHome() {
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); start(); }
   });
 
-  const exampleBtn = h("button", { class: "btn link", type: "button" }, "예시 프로젝트 열기 (대출 한도 상담)");
+  const exampleBtn = h("button", { class: "btn link", type: "button" }, "완성된 예시 프로젝트 열어 보기 (대출 한도 상담)");
   exampleBtn.addEventListener("click", async () => {
     exampleBtn.disabled = true;
     exampleBtn.textContent = "예시를 불러오는 중…";
@@ -170,20 +240,29 @@ function renderHome() {
     } catch (e) {
       toast(e.message);
       exampleBtn.disabled = false;
-      exampleBtn.textContent = "예시 프로젝트 열기 (대출 한도 상담)";
+      exampleBtn.textContent = "완성된 예시 프로젝트 열어 보기 (대출 한도 상담)";
     }
   });
 
+  const step = (n, title, sub) => h("div", { class: "hstep" }, h("span", { class: "n" }, n), h("div", null, h("b", null, title), sub ? h("span", null, sub) : null));
   main.append(h("div", { class: "home" }, h("div", { class: "home-inner" },
     h("h1", null, "어떤 에이전트를 만들까요?"),
-    h("p", { class: "lead" }, "업무 흐름을 적으면 AI가 1~2주차에 배운 개념으로 설계를 제안합니다. 대화로 다듬은 뒤 LangGraph 코드로 만듭니다."),
+    h("p", { class: "lead" }, "업무 순서를 글로 적으면 AI가 흐름도로 설계해 줍니다. 대화로 다듬은 뒤 코드로 만들고 바로 실행해 볼 수 있습니다."),
+    h("div", { class: "hflow" },
+      step(1, "할 일 적기", "예시를 골라도 됩니다"), h("span", { class: "arr" }, "→"),
+      step(2, "AI와 설계 다듬기", "흐름도를 보며 질문에 답하기"), h("span", { class: "arr" }, "→"),
+      step(3, "코드 만들고 실행", "결과를 단계별로 확인")),
     !hasKey() ? h("div", { class: "notice home-warn" }, icon("alert"),
       h("div", null, "먼저 AI 제공사(GPT 또는 Claude)와 API Key를 설정해 주세요. ",
         h("button", { class: "btn link", onclick: () => openSettings() }, "설정 열기"))) : null,
-    h("div", { class: "compose" }, goal, more, h("div", { class: "compose-bar" }, toggle, startBtn)),
-    h("div", { class: "examples" }, EXAMPLES.map(([label, text]) =>
-      h("button", { class: "chip", type: "button", onclick: () => { goal.value = text; goal.dispatchEvent(new Event("input")); goal.focus(); } }, label))),
-    h("div", { class: "home-foot" }, "API Key 없이 먼저 둘러보려면 ", exampleBtn),
+    h("div", { class: "hsec" }, h("div", { class: "hsec-t" }, "예시로 시작하기", h("span", null, "누르면 아래 칸이 모두 채워집니다")),
+      h("div", { class: "scen" }, SCENARIOS.map((sc) => h("button", { class: "scard", type: "button", onclick: () => fillScenario(sc) },
+        h("b", null, sc.title), h("span", null, sc.sub))))),
+    h("div", { class: "hsec" }, h("div", { class: "hsec-t" }, "에이전트가 할 일", h("span", null, "업무 순서대로, 평소 말로 적으면 됩니다")),
+      h("div", { class: "compose" }, goal,
+        h("div", { class: "gcheck-wrap" }, h("div", { class: "gcheck-t" }, "이런 내용이 들어가면 설계가 더 정확해집니다"), checkList),
+        more, h("div", { class: "compose-bar" }, toggle, startBtn))),
+    h("div", { class: "home-foot" }, "아직 API Key가 없거나 먼저 둘러보고 싶다면 ", exampleBtn),
   )));
   setTimeout(() => goal.focus(), 50);
 }

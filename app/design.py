@@ -162,6 +162,7 @@ def normalize_design(d: dict, previous: dict | None = None) -> dict:
             continue
         out["state"].append({
             "name": str(f["name"]),
+            "label": str(f.get("label") or ""),
             "type": str(f.get("type") or "str"),
             "reducer": str(f.get("reducer") or ""),
             "role": str(f.get("role") or "internal"),

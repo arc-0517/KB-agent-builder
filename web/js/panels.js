@@ -4,8 +4,17 @@ import { renderGraph, legend, KINDS, KIND_HELP, EDGE_HELP } from "./graph.js";
 import { highlightLines } from "./highlight.js";
 import { app } from "./state.js";
 import { runPane } from "./run.js";
+import { KIND_PLAIN, fieldInfo, toolInfo } from "./friendly.js";
 
-export const TABS = [["flow", "흐름"], ["state", "State"], ["tools", "Tool"], ["code", "코드"], ["api", "API 교체"], ["run", "실행"]];
+export const TABS = [["flow", "흐름"], ["state", "State (저장 칸)"], ["tools", "Tool (시스템 연결)"], ["code", "코드"], ["api", "API 교체"], ["run", "실행"]];
+export const TAB_HELP = {
+  flow: "에이전트가 일하는 순서를 그림으로 봅니다",
+  state: "에이전트가 일하면서 값을 적어 두는 공용 메모장",
+  tools: "에이전트가 조회하는 사내 시스템 목록",
+  code: "설계로 만든 LangGraph 코드",
+  api: "예시 결과 대신 실제 사내 시스템을 연결하는 방법",
+  run: "만든 에이전트를 직접 실행해 보고 단계별 결과를 확인",
+};
 
 export function isFresh(P) {
   return !!(P.code && P.code.design_version === P.design_version);
@@ -114,6 +123,12 @@ function flowPane(ctx) {
   return pane;
 }
 
+// State 칸을 한국어 이름으로 보여 주고, 코드 속 이름은 작게 덧붙입니다.
+function fieldTag(fi, name) {
+  const label = fi.label(name);
+  return h("span", { class: "ftag", title: (fi.get(name) || {}).desc || name }, label, label !== name ? h("span", { class: "mono" }, name) : null);
+}
+
 // 노드 설명 — 왼쪽 대화 영역 위에 펼쳐서 그래프를 가리지 않게 합니다.
 export function nodeDetail(ctx, model, id) {
   const P = ctx.project;
@@ -131,20 +146,22 @@ export function nodeDetail(ctx, model, id) {
       `${c} ${info.week}주차 ${info.notebook.slice(0, 2)} · ${info.title}`, icon("arrowRight", 12));
   });
   const sec = (label, ...content) => h("div", { class: "dsec" }, h("div", { class: "dl" }, label), ...content);
+  const fi = fieldInfo(P.design);
 
   return h("aside", { class: "detail" },
     h("div", { class: "detail-head" },
       h("div", null, h("div", { class: "detail-eyebrow" }, "노드 설명"), h("h3", null, n.label),
-        h("div", { class: "kindline" }, `${KINDS[kind].label} · `, h("span", { class: "mono" }, n.id))),
+        h("div", { class: "kindline" }, KIND_PLAIN[kind] ? `${KIND_PLAIN[kind]} · ${KINDS[kind].label} · ` : `${KINDS[kind].label} · `, h("span", { class: "mono" }, n.id))),
       h("button", { class: "btn sm", onclick: () => ctx.selectNode(null) }, icon("x", 14), "대화로 돌아가기")),
     n.role ? sec("하는 일", h("p", null, n.role)) : null,
     n.decision ? sec(KINDS[kind].decides === "human" ? "사람이 판단하는 것" : "AI가 판단하는 것", h("p", null, n.decision)) : null,
     sec("이런 종류의 노드", h("p", { class: "muted" }, KIND_HELP[kind])),
-    (n.reads.length || n.writes.length) ? sec("State",
-      n.reads.length ? h("div", { class: "small", style: { marginBottom: "6px" } }, "읽는 칸  ", n.reads.map((r) => h("span", { class: "mono-tag", style: { marginRight: "4px" } }, r))) : null,
-      n.writes.length ? h("div", { class: "small" }, "쓰는 칸  ", n.writes.map((r) => h("span", { class: "mono-tag", style: { marginRight: "4px" } }, r))) : null) : null,
-    n.tools && n.tools.length ? sec("Agent가 쓰는 Tool", h("div", { class: "chips" }, n.tools.map((t) =>
-      h("button", { class: "chip", onclick: () => ctx.setTab("tools") }, t, emulated.has(t) ? h("span", { class: "rec" }, "목업") : null)))) : null,
+    (n.reads.length || n.writes.length) ? sec("보고 적는 값 (State)",
+      n.reads.length ? h("div", { class: "small fieldrow" }, h("span", { class: "fr-l" }, "보는 값"), n.reads.map((r) => fieldTag(fi, r))) : null,
+      n.writes.length ? h("div", { class: "small fieldrow" }, h("span", { class: "fr-l" }, "적는 값"), n.writes.map((r) => fieldTag(fi, r)))
+        : null) : null,
+    n.tools && n.tools.length ? sec("조회하는 사내 시스템 (Tool)", h("div", { class: "chips" }, n.tools.map((t) =>
+      h("button", { class: "chip", title: t, onclick: () => ctx.setTab("tools") }, toolInfo(P.design, t).label, emulated.has(t) ? h("span", { class: "rec" }, "예시 결과") : null)))) : null,
     ins.length ? sec("이전 단계", h("ul", { class: "next-list" }, ins.map((e) => h("li", null, "← ", h("span", { class: "to" }, nameOf(e.from)))))) : null,
     outs.length ? sec("다음 단계", h("ul", { class: "next-list" }, outs.map((e) => h("li", null,
       "→ ", h("span", { class: "to" }, nameOf(e.to)), e.label ? ` · ${e.label}` : "",
@@ -162,19 +179,34 @@ const ROLE_LABEL = { input: "입력", internal: "중간값", output: "결과" };
 function statePane(ctx) {
   const d = ctx.project.design;
   if (!d) return empty("State가 아직 없습니다", "설계안이 나오면 노드들이 함께 쓰는 State 칸이 여기에 정리됩니다.");
-  const who = (name, key) => d.nodes.filter((n) => (n[key] || []).includes(name)).map((n) => n.id);
+  const fi = fieldInfo(d);
+  const who = (name, key) => d.nodes.filter((n) => (n[key] || []).includes(name)).map((n) => n.label || n.id);
   return h("div", { class: "pane" },
-    h("div", { class: "pane-head" }, h("div", null, h("h2", null, "State"), h("div", { class: "sub mono" }, d.state_class))),
-    h("p", { class: "desc" }, "State는 모든 노드가 함께 보고 적는 작업지시서입니다. 노드는 바꿀 칸만 돌려주고, Reducer가 있는 칸은 덮어쓰지 않고 덧붙입니다."),
+    h("div", { class: "pane-head" }, h("div", null, h("h2", null, "State (저장 칸)"), h("div", { class: "sub mono" }, d.state_class))),
+    h("p", { class: "desc" }, "State는 에이전트가 일하면서 값을 적어 두는 공용 메모장입니다. 각 단계는 이 메모장에서 필요한 값을 보고, 자기가 알아낸 값을 적어 다음 단계에 넘깁니다. '덧붙이기' 칸은 덮어쓰지 않고 계속 쌓입니다."),
     h("table", { class: "table" },
-      h("thead", null, h("tr", null, ["칸", "타입", "구분", "채우는 노드", "읽는 노드", "설명"].map((t) => h("th", null, t)))),
+      h("thead", null, h("tr", null, ["칸 이름", "값의 종류", "구분", "적는 단계", "보는 단계", "설명"].map((t) => h("th", null, t)))),
       h("tbody", null, d.state.map((f) => h("tr", null,
-        h("td", null, h("span", { class: "mono-tag" }, f.name), f.reducer ? h("div", { class: "muted small", style: { marginTop: "4px" } }, `Reducer: ${REDUCER_LABEL[f.reducer] || f.reducer}`) : null),
-        h("td", { class: "mono small" }, f.type),
+        h("td", null, h("div", { class: "st-label" }, fi.label(f.name)), h("span", { class: "mono-tag" }, f.name),
+          f.reducer ? h("div", { class: "muted small", style: { marginTop: "4px" } }, `${REDUCER_LABEL[f.reducer] || f.reducer} (Reducer)`) : null),
+        h("td", { class: "small" }, typePlain(f.type), h("div", { class: "mono muted" }, f.type)),
         h("td", null, h("span", { class: `role ${f.role}` }, ROLE_LABEL[f.role] || f.role)),
-        h("td", { class: "who" }, who(f.name, "writes").join(", ") || (f.role === "input" ? "입력" : "-")),
+        h("td", { class: "who" }, who(f.name, "writes").join(", ") || (f.role === "input" ? "처음 입력" : "-")),
         h("td", { class: "who" }, who(f.name, "reads").join(", ") || "-"),
         h("td", null, f.desc))))));
+}
+
+// 파이썬 타입을 쉬운 말로 바꿉니다.
+function typePlain(t) {
+  const s = String(t || "");
+  if (/messages|AnyMessage|BaseMessage/i.test(s)) return "대화 기록";
+  if (/^list|^List/.test(s)) return "목록";
+  if (/^dict|^Dict/.test(s)) return "묶음 정보";
+  if (/^bool/.test(s)) return "예/아니오";
+  if (/^int|^float/.test(s)) return "숫자";
+  if (/^str/.test(s)) return "글자";
+  if (/Literal/.test(s)) return "정해진 값 중 하나";
+  return "값";
 }
 
 // ── Tool ─────────────────────────────────────────────────
@@ -184,20 +216,21 @@ function toolsPane(ctx) {
   if (!d.tools.length) return empty("Tool이 없습니다", "이 에이전트는 사내 시스템을 조회하지 않습니다. 조회가 필요하면 대화에서 요청해 보세요.");
   const emulated = new Set((P.code && P.code.build && P.code.build.emulated_tools) || d.tools.map((t) => t.name));
   return h("div", { class: "pane" },
-    h("div", { class: "pane-head" }, h("div", null, h("h2", null, "사내 API Tool"), h("div", { class: "sub" }, `${d.tools.length}개 · Agent가 필요할 때 골라 부릅니다`))),
-    h("p", { class: "desc" }, "아직 실제 API가 없으므로 LLMToolEmulator가 Tool 설명(docstring)을 보고 그럴듯한 결과를 지어냅니다. 실제 API로 바꾸는 방법은 'API 교체' 탭에 있습니다."),
+    h("div", { class: "pane-head" }, h("div", null, h("h2", null, "Tool (시스템 연결)"), h("div", { class: "sub" }, `${d.tools.length}개 · 에이전트가 필요할 때 골라서 조회합니다`))),
+    h("p", { class: "desc" }, "Tool은 에이전트가 사내 시스템(고객 정보, 신용 조회 등)에 물어보는 창구입니다. 수업에서는 실제 시스템에 연결하지 않으므로, AI가 Tool 설명을 보고 그럴듯한 '예시 결과'를 대신 만들어 줍니다(LLMToolEmulator). 실제 시스템으로 바꾸는 방법은 'API 교체' 탭에 있습니다."),
     h("div", { class: "cards" }, d.tools.map((t) => h("div", { class: "card" },
       h("div", { class: "card-head" },
         h("div", null, h("div", { class: "t" }, t.label), h("div", { class: "n" }, t.name)),
-        emulated.has(t.name) ? h("span", { class: "tag line" }, "목업 · Emulator") : h("span", { class: "tag dark" }, "실제 함수")),
+        emulated.has(t.name) ? h("span", { class: "tag line" }, "예시 결과 · Emulator") : h("span", { class: "tag dark" }, "실제 함수")),
       t.description ? h("p", { style: { margin: "10px 0 0" } }, t.description) : null,
       h("dl", { class: "kv" },
-        h("dt", null, "인자"), h("dd", null, t.args.length ? h("ul", { class: "args" }, t.args.map((a) =>
-          h("li", null, h("span", { class: "mono-tag" }, `${a.name}: ${a.type}`), a.desc ? ` ${a.desc}` : ""))) : "없음"),
-        h("dt", null, "반환 형식"), h("dd", null, t.returns || "-"),
-        h("dt", null, "연결할 사내 API"), h("dd", null, t.real_api || "-"),
-        h("dt", null, "쓰는 노드"), h("dd", null, (t.used_by || []).length
-          ? h("div", { class: "chips" }, t.used_by.map((u) => h("button", { class: "chip", onclick: () => { ctx.selectNode(u, true); } }, u)))
+        h("dt", null, "물어볼 때 주는 값"), h("dd", null, t.args.length ? h("ul", { class: "args" }, t.args.map((a) =>
+          h("li", null, a.desc ? `${a.desc} ` : "", h("span", { class: "mono-tag" }, `${a.name}: ${a.type}`)))) : "없음"),
+        h("dt", null, "돌려받는 값"), h("dd", null, t.returns || "-"),
+        h("dt", null, "연결할 실제 시스템"), h("dd", null, t.real_api || "-"),
+        h("dt", null, "쓰는 단계"), h("dd", null, (t.used_by || []).length
+          ? h("div", { class: "chips" }, t.used_by.map((u) => h("button", { class: "chip", title: u, onclick: () => { ctx.selectNode(u, true); } },
+            (d.nodes.find((n) => n.id === u) || {}).label || u)))
           : "-"))))));
 }
 

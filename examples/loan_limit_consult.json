@@ -48,15 +48,15 @@
     "summary": "고객의 대출 문의를 분류해 한도를 조회·안내하고, 기준을 넘는 금액은 심사역 확인을 받는 영업점용 상담 에이전트",
     "state_class": "LoanConsultState",
     "state": [
-      {"name": "messages", "type": "messages", "reducer": "add_messages", "role": "input", "desc": "입력: 고객 문의 (대화 기록이 쌓임)"},
-      {"name": "customer_id", "type": "str", "reducer": "", "role": "input", "desc": "입력: 고객번호"},
-      {"name": "request_amount", "type": "int", "reducer": "", "role": "input", "desc": "입력: 희망 대출금액 (원)"},
-      {"name": "category", "type": "str", "reducer": "", "role": "internal", "desc": "classify 노드가 채움 — limit / general / out_of_scope"},
-      {"name": "credit_score", "type": "int", "reducer": "", "role": "internal", "desc": "lookup 노드가 채움 — 신용점수"},
-      {"name": "loan_limit", "type": "int", "reducer": "", "role": "internal", "desc": "lookup 노드가 채움 — 대출 가능 한도 (원)"},
-      {"name": "approval", "type": "str", "reducer": "", "role": "output", "desc": "review 노드가 채움 — 자동 승인 / 심사역 승인 / 심사역 반려"},
-      {"name": "answer", "type": "str", "reducer": "", "role": "output", "desc": "마지막 노드가 채움 — 고객 안내문"},
-      {"name": "logs", "type": "list", "reducer": "operator.add", "role": "internal", "desc": "모든 노드가 처리 단계를 덧붙임"}
+      {"name": "messages", "label": "고객 문의", "type": "messages", "reducer": "add_messages", "role": "input", "desc": "입력: 고객 문의 (대화 기록이 쌓임)"},
+      {"name": "customer_id", "label": "고객번호", "type": "str", "reducer": "", "role": "input", "desc": "입력: 고객번호"},
+      {"name": "request_amount", "label": "희망 대출금액", "type": "int", "reducer": "", "role": "input", "desc": "입력: 희망 대출금액 (원)"},
+      {"name": "category", "label": "문의 유형", "type": "str", "reducer": "", "role": "internal", "desc": "classify 노드가 채움 — limit / general / out_of_scope"},
+      {"name": "credit_score", "label": "신용점수", "type": "int", "reducer": "", "role": "internal", "desc": "lookup 노드가 채움 — 신용점수"},
+      {"name": "loan_limit", "label": "대출 가능 한도", "type": "int", "reducer": "", "role": "internal", "desc": "lookup 노드가 채움 — 대출 가능 한도 (원)"},
+      {"name": "approval", "label": "심사 결과", "type": "str", "reducer": "", "role": "output", "desc": "review 노드가 채움 — 자동 승인 / 심사역 승인 / 심사역 반려"},
+      {"name": "answer", "label": "고객 안내문", "type": "str", "reducer": "", "role": "output", "desc": "마지막 노드가 채움 — 고객 안내문"},
+      {"name": "logs", "label": "처리 기록", "type": "list", "reducer": "operator.add", "role": "internal", "desc": "모든 노드가 처리 단계를 덧붙임"}
     ],
     "nodes": [
       {"id": "classify", "label": "문의 분류", "kind": "router", "role": "고객 문의를 읽고 한도 문의, 일반 상담, 범위 밖 중 하나로 분류합니다.", "decision": "문의가 한도 조회가 필요한지, 매뉴얼로 답할 일반 상담인지, 대출과 무관한지 LLM이 판단합니다.", "reads": ["messages"], "writes": ["category", "logs"], "tools": [], "concepts": ["W2-02", "W1-04"]},

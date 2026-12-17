@@ -4,19 +4,19 @@ import { api, stream } from "./api.js";
 import { renderGraph } from "./graph.js";
 import { graphModel, isFresh, codeReady } from "./panels.js";
 import { providerLabel } from "./state.js";
+import { KIND_PLAIN, fieldInfo, toolInfo, won, parseMaybeJSON, valueEl, kvEl, chatEl } from "./friendly.js";
 
 function newRun() {
   return { status: "idle", items: [], pending: [], paused: null, final: null, error: null, visited: [], active: null, draft: null, started: 0, ended: 0 };
 }
 
 const clip = (t, n) => { t = String(t ?? ""); return t.length > n ? t.slice(0, n) + " …" : t; };
-const ROLE = { human: "사용자", ai: "AI", tool: "Tool", system: "시스템" };
 
 // ── 입력 폼 ──────────────────────────────────────────────
 function makeDraft(sample, design) {
-  const fields = new Map(((design && design.state) || []).map((f) => [f.name, f]));
+  const info = fieldInfo(design);
   return Object.entries(sample || {}).map(([key, value]) => {
-    const f = fields.get(key);
+    const f = info.get(key);
     const isMsgs = Array.isArray(value) && value.length === 1 && value[0] && typeof value[0] === "object" && "content" in value[0];
     const kind = isMsgs ? "messages" : typeof value === "number" ? "number" : typeof value === "boolean" ? "bool" : typeof value === "string" ? "text" : "json";
     const filled = !(value === "" || value === 0 || value === false || value == null || (Array.isArray(value) && !value.length) || (typeof value === "object" && !Array.isArray(value) && !Object.keys(value).length));
@@ -26,7 +26,8 @@ function makeDraft(sample, design) {
     else if (kind === "number") text = Number(value).toLocaleString("ko-KR");
     else if (kind === "json") text = JSON.stringify(value);
     else if (kind === "text") text = value;
-    return { key, kind, main, text, checked: value === true, desc: f ? f.desc.replace(/^입력:\s*/, "") : "" };
+    return { key, kind, main, text, checked: value === true, label: info.label(key), money: info.isMoney(key, value),
+      desc: f ? f.desc.replace(/^입력:\s*/, "") : "" };
   });
 }
 
@@ -60,13 +61,28 @@ function buildForm(ctx) {
         : h("input", { class: "input", value: f.text, inputmode: f.kind === "number" ? "numeric" : null });
       input.addEventListener("input", () => { f.text = input.value; });
     }
-    const title = f.kind === "messages" ? "사용자 메시지" : (f.desc || f.key);
-    return h("div", { class: "field" }, h("div", { class: "flabel" }, title, h("span", { class: "mono" }, f.key)), input);
+    // 금액은 "1억 2,000만 원"처럼 읽어 줍니다
+    let preview = null;
+    if (f.kind === "number" && f.money) {
+      preview = h("div", { class: "hint money" });
+      const upd = () => {
+        const n = Number(String(f.text).replace(/[,\s원]/g, ""));
+        preview.textContent = Number.isFinite(n) && String(f.text).trim() ? `= ${won(n)}` : "";
+      };
+      input.addEventListener("input", upd);
+      upd();
+    }
+    const title = f.kind === "messages" ? `${f.label && f.label !== "대화" ? f.label : "사용자 메시지"} (에이전트에게 보내는 말)` : f.label;
+    const hint = f.desc && f.desc !== f.label && !f.desc.startsWith(f.label) ? f.desc : "";
+    return h("div", { class: "field" },
+      h("div", { class: "flabel" }, title, h("span", { class: "mono", title: "코드 속 칸 이름" }, f.key)),
+      hint ? h("div", { class: "hint" }, hint) : null, input, preview);
   };
   const main = R.draft.filter((f) => f.main), rest = R.draft.filter((f) => !f.main);
   return h("div", { class: "run-form" },
+    h("p", { class: "run-form-note" }, "에이전트에게 처음 넘겨줄 값입니다. 예시 값이 채워져 있으니 그대로 실행해도 되고, 바꿔서 결과가 어떻게 달라지는지 볼 수도 있습니다."),
     main.length ? main.map(mk) : h("p", { class: "muted small" }, "입력 칸이 없습니다."),
-    rest.length ? h("details", null, h("summary", null, `나머지 State 칸 초기값 (${rest.length}개)`), rest.map(mk)) : null);
+    rest.length ? h("details", null, h("summary", null, `처음부터 정해 둘 수 있는 나머지 값 (${rest.length}개, 보통은 그대로 두면 됩니다)`), rest.map(mk)) : null);
 }
 
 // ── 실행 흐름 ────────────────────────────────────────────
@@ -181,111 +197,185 @@ function onEvent(ctx, ev) {
 }
 
 // ── 화면 ─────────────────────────────────────────────────
-function fmtArgs(args) {
-  if (!args || typeof args !== "object") return "";
-  return Object.entries(args).map(([k, v]) => `${k}=${typeof v === "string" ? `"${clip(v, 40)}"` : clip(JSON.stringify(v), 40)}`).join(", ");
+// 기록은 "쉬운 보기"로: 설계안의 한국어 이름·노드 설명을 쓰고, 코드 이름과 원본 값은 '자세히(개발자용)'에 접어 둡니다.
+
+const OPTION_PLAIN = { yes: "승인", no: "반려", approve: "승인", approved: "승인", reject: "반려", rejected: "반려", true: "예", false: "아니오", ok: "확인" };
+const optionText = (o) => {
+  const raw = typeof o === "string" ? o : JSON.stringify(o);
+  const plain = OPTION_PLAIN[String(raw).trim().toLowerCase()];
+  return plain ? `${plain} (${raw})` : raw;
+};
+
+function argsEl(tc, design) {
+  const t = toolInfo(design, tc.name);
+  const names = new Map(t.args.map((a) => [a.name, a.desc || a.name]));
+  const entries = Object.entries(tc.args || {});
+  if (!entries.length) return null;
+  return h("div", { class: "targs" }, entries.map(([k, v]) => h("span", { class: "arg" }, `${names.get(k) || k} `,
+    h("b", null, typeof v === "number" ? v.toLocaleString("ko-KR") : typeof v === "string" ? clip(v, 80) : clip(JSON.stringify(v), 80)))));
 }
 
-function innerItems(x, emulated) {
-  const u = x.update || {};
-  const msgs = Array.isArray(u.messages) ? u.messages : [];
-  const out = [];
-  if (x.node === "model") {
-    for (const m of msgs) {
-      if (m && m.tool_calls && m.tool_calls.length) {
-        out.push(h("div", { class: "tl-inner" }, h("div", { class: "ih" }, h("b", null, "Agent 판단"), "Tool 호출",
-          m.tool_calls.map((tc) => h("span", { class: "mono-tag" }, `${tc.name}(${fmtArgs(tc.args)})`)))));
-      } else if (m && m.content) {
-        out.push(h("div", { class: "tl-inner" }, h("div", { class: "ih" }, h("b", null, "Agent 답변")), h("pre", null, clip(m.content, 700))));
+// Agent 노드 안에서 일어난 일: 시스템 조회 요청 → 결과 → 정리
+function agentActivity(g, fx) {
+  const rows = [];
+  for (const x of g.inner) {
+    const u = x.update || {};
+    const msgs = Array.isArray(u.messages) ? u.messages : [];
+    if (x.node === "model") {
+      for (const m of msgs) {
+        if (m && m.tool_calls && m.tool_calls.length) {
+          for (const tc of m.tool_calls) {
+            const t = toolInfo(fx.design, tc.name);
+            rows.push(h("div", { class: "act ask" },
+              h("div", { class: "ah" }, h("span", { class: "ab" }, "요청"), h("b", null, t.label), h("span", { class: "muted" }, "에 조회를 요청했습니다")),
+              argsEl(tc, fx.design)));
+          }
+        } else if (m && m.content) {
+          rows.push(h("div", { class: "act say" }, h("div", { class: "ah" }, h("span", { class: "ab dark" }, "정리"), h("b", null, "AI 담당자의 정리")),
+            h("div", { class: "txt" }, m.content)));
+        }
       }
+      if (u.structured_response) {
+        rows.push(h("div", { class: "act say" }, h("div", { class: "ah" }, h("span", { class: "ab dark" }, "정리"), h("b", null, "AI 담당자가 정리한 값")),
+          kvEl(u.structured_response, fx.info.label, (k, v) => fx.info.isMoney(k, v))));
+      }
+    } else if (x.node === "tools") {
+      for (const m of msgs) {
+        if (!m) continue;
+        const t = toolInfo(fx.design, m.name);
+        const emu = fx.emulated.has(m.name);
+        rows.push(h("div", { class: "act res" },
+          h("div", { class: "ah" }, h("span", { class: "ab" }, "결과"), h("b", null, t.label),
+            emu ? h("span", { class: "tag line", title: "아직 실제 사내 시스템이 없어서, AI(LLMToolEmulator)가 시스템 설명을 보고 그럴듯하게 만든 예시 값입니다" }, "예시 결과 (Emulator)")
+              : h("span", { class: "tag dark" }, "실제 시스템 결과")),
+          valueEl(parseMaybeJSON(m.content))));
+      }
+    } else {
+      rows.push(h("div", { class: "act" }, h("div", { class: "ah" }, h("b", null, fx.label(x.node))), kvEl(u, fx.info.label)));
     }
-    if (u.structured_response) {
-      out.push(h("div", { class: "tl-inner" }, h("div", { class: "ih" }, h("b", null, "구조화 결과"), h("span", { class: "muted" }, "response_format")),
-        h("pre", null, JSON.stringify(u.structured_response, null, 1))));
-    }
-  } else if (x.node === "tools") {
-    for (const m of msgs) {
-      if (!m) continue;
-      out.push(h("div", { class: "tl-inner" }, h("div", { class: "ih" }, h("b", null, `${m.name || "Tool"} 결과`),
-        emulated.has(m.name) ? h("span", { class: "tag line" }, "Emulator 응답") : h("span", { class: "tag dark" }, "실제 함수 실행")),
-      h("pre", null, clip(m.content, 900))));
-    }
-  } else {
-    out.push(h("div", { class: "tl-inner" }, h("div", { class: "ih" }, h("b", null, x.node)), h("pre", null, clip(JSON.stringify(u, null, 1), 600))));
   }
-  return out;
+  return rows.length ? h("div", { class: "acts" }, h("div", { class: "sec-t" }, "AI 담당자가 한 일"), rows) : null;
 }
 
-function valueText(k, v) {
-  if (k === "messages" && Array.isArray(v)) {
-    return v.map((m) => (m && typeof m === "object" && "content" in m ? `${ROLE[m._msg] || m._msg || m.role || ""}: ${m.content}` : JSON.stringify(m))).join("\n");
-  }
-  if (Array.isArray(v) && v.every((x) => typeof x === "string")) return v.map((x) => `· ${x}`).join("\n");
-  if (typeof v === "string") return v;
-  if (typeof v === "number") return v.toLocaleString("ko-KR");
-  return JSON.stringify(v);
-}
-
-function updateView(u) {
+// 노드가 State에 적은 값 — 한국어 이름과 읽기 쉬운 값으로
+function resultsEl(u, fx) {
   if (!u || typeof u !== "object") return null;
   const rows = [];
-  for (const [k, v] of Object.entries(u)) rows.push(h("span", { class: "k" }, k), h("span", { class: "v" }, clip(valueText(k, v), 600)));
-  return rows.length ? h("div", { class: "upd" }, rows) : null;
+  for (const [k, v] of Object.entries(u)) {
+    if (k === "logs") continue;     // 진행 메모로 따로 보여 줍니다
+    if (k === "messages") {
+      const ms = (Array.isArray(v) ? v : [v]).filter((m) => m && typeof m === "object" && m.content && !(m.tool_calls && m.tool_calls.length) && m._msg !== "tool");
+      if (!ms.length) continue;
+      rows.push(h("div", { class: "k" }, "대화에 남긴 말"), h("div", { class: "v" }, chatEl(ms)));
+      continue;
+    }
+    rows.push(h("div", { class: "k" }, fx.info.label(k)), h("div", { class: "v" }, valueEl(v, { money: fx.info.isMoney(k, v), key: k })));
+  }
+  return rows.length ? h("div", { class: "res" }, h("div", { class: "sec-t" }, "이 단계에서 정한 값"), h("div", { class: "kvt" }, rows)) : null;
 }
 
-function pauseCard(ctx, label) {
+function notesEl(g) {
+  const lines = g.logs.flatMap((l) => String(l).split("\n")).filter((l) => l.trim());
+  const fromState = g.update && Array.isArray(g.update.logs) ? g.update.logs.map(String) : [];
+  for (const l of fromState) if (!lines.includes(l)) lines.push(l);
+  return lines.length ? h("div", { class: "notes" }, h("div", { class: "sec-t" }, "진행 메모"), h("ul", null, lines.map((l) => h("li", null, l)))) : null;
+}
+
+function devEl(g) {
+  const raw = {};
+  if (g.update) raw.update = g.update;
+  if (g.inner.length) raw.inner = g.inner;
+  return h("details", { class: "dev" }, h("summary", null, "자세히 (개발자용)"),
+    h("div", { class: "small muted" }, `노드 이름: ${g.node}`),
+    g.logs.length ? h("pre", null, g.logs.join("\n")) : null,
+    Object.keys(raw).length ? h("pre", null, clip(JSON.stringify(raw, null, 1), 6000)) : null);
+}
+
+function stepBody(g, fx) {
+  if (g.node === "__setup__") {
+    return [h("div", { class: "tl-role" }, "에이전트 코드를 불러오며 준비한 내용입니다 (API Key 확인, 모델 준비 등)."), notesEl(g)];
+  }
+  const node = fx.node(g.node);
+  return [
+    node && node.role ? h("div", { class: "tl-role" }, node.role) : null,
+    agentActivity(g, fx),
+    g.answer !== undefined ? h("div", { class: "human-ans" }, icon("check", 14), "사람의 결정: ", h("b", null, optionText(g.answer))) : null,
+    resultsEl(g.update, fx),
+    notesEl(g),
+    devEl(g),
+  ];
+}
+
+function pauseCard(ctx, fx) {
   const ev = ctx.view.run.paused;
   const node = (ev.next || [])[0];
   const value = (ev.interrupts || [])[0];
   let message = "", options = [], extras = [];
   if (ev.static) {
-    message = `${label(node)} 노드를 실행하기 전에 멈추도록(interrupt_before) 설정되어 있습니다. 지금까지의 State를 확인하고 계속 실행하세요.`;
+    message = `'${fx.label(node)}' 단계를 실행하기 전에 멈추도록 설정되어 있습니다. 지금까지의 결과를 확인한 뒤 계속 실행하세요.`;
   } else if (value && typeof value === "object" && !Array.isArray(value)) {
     message = value.message || value.question || "";
     options = Array.isArray(value.options) ? value.options : [];
     extras = Object.entries(value).filter(([k]) => !["message", "question", "options"].includes(k));
-    if (!message) message = JSON.stringify(value);
+    if (!message) message = "아래 내용을 확인하고 결정해 주세요.";
   } else if (value != null) {
     message = String(value);
   }
-  const custom = h("input", { class: "input sm", placeholder: "직접 입력해 답하기" });
+  const custom = h("input", { class: "input sm", placeholder: "선택지에 없는 답은 직접 입력" });
   const sendCustom = () => { const t = custom.value.trim(); if (t) resume(ctx, t); };
   custom.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) sendCustom(); });
   return h("div", { class: "pause-card" },
-    h("div", { class: "pt" }, icon("alert"), `${label(node)}에서 멈췄습니다 — 사람의 확인이 필요합니다`),
+    h("div", { class: "pt" }, icon("alert"), "사람의 확인이 필요합니다"),
+    h("div", { class: "ps" }, `'${fx.label(node)}' 단계에서 에이전트가 멈춰 담당자의 결정을 기다리고 있습니다.`),
     h("p", { class: "pm" }, message),
-    extras.length ? h("dl", { class: "kv", style: { marginTop: "0", marginBottom: "12px" } }, extras.map(([k, v]) => [h("dt", null, k), h("dd", null, clip(valueText(k, v), 300))])) : null,
+    extras.length ? h("div", { class: "pextra" }, kvEl(Object.fromEntries(extras), fx.info.label, (k, v) => fx.info.isMoney(k, v))) : null,
     ev.static
       ? h("button", { class: "btn primary", onclick: () => resume(ctx, null) }, icon("play", 14), "계속 실행")
       : [
-        options.length ? h("div", { class: "chips" }, options.map((o) => h("button", { class: "chip", onclick: () => resume(ctx, o) }, typeof o === "string" ? o : JSON.stringify(o)))) : null,
+        options.length ? h("div", { class: "pchoose" }, h("div", { class: "small muted" }, "결정을 골라 주세요"),
+          h("div", { class: "chips" }, options.map((o) => h("button", { class: "chip big", onclick: () => resume(ctx, o) }, optionText(o))))) : null,
         h("div", { class: "row" }, custom, h("button", { class: "btn sm", onclick: sendCustom }, "답 보내기")),
       ],
-    h("div", { class: "small muted", style: { marginTop: "10px" } },
-      ev.static ? "Checkpointer에 저장된 상태에서 invoke(None)으로 이어서 실행합니다."
-        : "그래프는 Checkpointer(InMemorySaver)에 상태를 저장하고 기다립니다. 답을 고르면 Command(resume=답)으로 멈춘 노드부터 이어서 실행합니다."));
+    h("details", { class: "dev" }, h("summary", null, "어떻게 동작하나요? (개발자용)"),
+      h("div", { class: "small muted" }, ev.static
+        ? "interrupt_before로 멈춘 상태가 Checkpointer에 저장되어 있습니다. '계속 실행'은 invoke(None)으로 이어서 실행합니다."
+        : "그래프가 interrupt()로 멈추고 Checkpointer(InMemorySaver)에 상태를 저장한 채 기다립니다. 답을 고르면 Command(resume=답)으로 멈춘 노드부터 이어서 실행합니다.")));
 }
 
-function finalCard(ctx) {
+function finalCard(ctx, fx) {
   const R = ctx.view.run;
   const st = R.final || {};
   const d = ctx.project.design;
   let keys = ((d && d.state) || []).filter((f) => f.role === "output").map((f) => f.name).filter((k) => k in st);
   if (!keys.length) keys = ["answer", "result", "final_answer", "response", "final_report"].filter((k) => k in st);
   const secs = R.ended && R.started ? ((R.ended - R.started) / 1000).toFixed(1) : null;
+  // 지나온 단계 요약 (사람의 결정 포함)
+  const path = R.items.filter((g) => g.no).map((g) => h("span", { class: "pstep" }, h("i", null, g.no), fx.label(g.node),
+    g.answer !== undefined ? h("em", null, ` · ${optionText(g.answer)}`) : null));
+  const others = Object.fromEntries(Object.entries(st).filter(([k]) => !keys.includes(k) && k !== "messages" && k !== "logs"));
   return h("div", { class: "final" },
-    h("div", { class: "ft" }, "실행 완료", secs ? h("span", { class: "muted", style: { fontWeight: 400 } }, ` · ${secs}초`) : null),
-    keys.map((k) => h("div", { class: "out" }, h("div", { class: "k" }, k), h("div", { class: "v" }, valueText(k, st[k])))),
-    h("details", null, h("summary", null, "전체 State 보기"), h("pre", null, JSON.stringify(st, null, 1))));
+    h("div", { class: "ft" }, icon("check", 15), "최종 결과", secs ? h("span", { class: "muted", style: { fontWeight: 400 } }, ` · ${secs}초 걸림`) : null),
+    path.length ? h("div", { class: "fpath" }, h("span", { class: "small muted" }, "지나온 단계"),
+      h("div", { class: "psteps" }, path.flatMap((p, i) => (i ? [h("span", { class: "parr" }, "→"), p] : [p])))) : null,
+    keys.map((k) => {
+      const v = st[k];
+      const long = typeof v === "string" && v.length > 40;
+      return h("div", { class: "out" + (long ? " letter" : "") }, h("div", { class: "k" }, fx.info.label(k)),
+        h("div", { class: "v" }, long ? v : valueEl(v, { money: fx.info.isMoney(k, v), key: k })));
+    }),
+    Object.keys(others).length ? h("details", null, h("summary", null, "중간에 정한 다른 값도 보기"),
+      h("div", { class: "kvt" }, Object.entries(others).map(([k, v]) => [h("div", { class: "k" }, fx.info.label(k)), h("div", { class: "v" }, valueEl(v, { money: fx.info.isMoney(k, v), key: k }))]))) : null,
+    h("details", { class: "dev" }, h("summary", null, "전체 State 보기 (개발자용)"), h("pre", null, JSON.stringify(st, null, 1))));
 }
 
 function errorCard(ctx) {
   const e = ctx.view.run.error || {};
   return h("div", { class: "err" }, icon("alert"),
     h("div", { style: { flex: 1, minWidth: 0 } },
-      h("div", null, h("b", null, "실행 중 오류 "), e.error || ""),
+      h("div", null, h("b", null, "실행 중 오류가 났습니다 "), e.error || ""),
+      h("div", { class: "small muted", style: { marginTop: "4px" } }, "설계 대화에 이 오류를 붙여 넣고 고쳐 달라고 하거나, '코드 다시 만들기'를 눌러 보세요."),
       e.line ? h("button", { class: "btn link", onclick: () => ctx.jumpToCode([e.line, e.line]) }, `코드 ${e.line}행 보기`) : null,
-      e.traceback ? h("details", null, h("summary", null, "자세한 오류 내용"), h("pre", null, e.traceback)) : null));
+      e.traceback ? h("details", null, h("summary", null, "자세한 오류 내용 (개발자용)"), h("pre", null, e.traceback)) : null));
 }
 
 // 노드 실행마다 번호를 붙입니다 (그래프 배지와 오른쪽 기록이 같은 번호를 씁니다)
@@ -392,28 +482,37 @@ function refresh(ctx, scrollEnd = false) {
     h("span", { class: "muted" }, `실행하면 ${providerLabel(P.code.provider)} API를 호출합니다 (요금 발생).`)]);
 
   // 진행 기록 — 번호는 그래프의 번호와 같습니다
+  const design = P.design || {};
+  const fx = {
+    design, emulated, label,
+    info: fieldInfo(design),
+    node: (id) => (design.nodes || []).find((n) => n.id === id) || model.nodes.find((n) => n.id === id),
+  };
   clear(log);
-  log.append(h("div", { class: "run-col-title" }, "실행 기록", h("span", { class: "muted" }, "번호 = 그래프의 실행 순서")));
+  log.append(h("div", { class: "run-col-title" }, "단계별 결과", h("span", { class: "muted" }, "번호 = 그래프의 실행 순서")));
   if (R.status === "idle") {
-    log.append(h("p", { class: "muted small" },
-      "실행하면 노드가 지나가는 순서대로 여기에 기록됩니다. Agent 노드 안에서는 어떤 Tool을 왜 불렀고 Emulator가 무엇을 돌려줬는지도 보입니다. ",
-      "그래프의 노드를 누르면 그 노드의 결과로 이동하고, 기록에 마우스를 올리면 그래프에서 해당 노드가 표시됩니다."));
+    log.append(h("div", { class: "run-howto" },
+      h("b", null, "이렇게 보시면 됩니다"),
+      h("ol", null,
+        h("li", null, "위의 입력값을 확인하고 ", h("b", null, "실행"), "을 누릅니다."),
+        h("li", null, "에이전트가 그래프를 따라 한 단계씩 일을 처리합니다. 왼쪽 그래프에서 지금 어느 단계인지 보입니다."),
+        h("li", null, "여기에 단계마다 ", h("b", null, "무슨 일을 했고 어떤 값을 정했는지"), "가 카드로 쌓입니다. 시스템 조회는 '요청 → 결과'로 보여 줍니다."),
+        h("li", null, "사람의 확인이 필요한 단계에서는 멈추고 결정을 묻습니다. 마지막에 ", h("b", null, "최종 결과"), "가 나옵니다.")),
+      h("div", { class: "small muted" }, "그래프의 단계를 누르면 그 단계의 결과로 이동합니다. 코드 이름과 원본 값은 카드의 '자세히 (개발자용)'에 있습니다.")));
     return;
   }
-  const ul = h("ul", { class: "timeline" });
+  const ul = h("ul", { class: "timeline steps" });
   R.items.forEach((g, idx) => {
     const waiting = !g.done && R.status === "paused";
     const st = g.done ? "done" : (waiting ? "waiting" : (R.status === "running" ? "running" : "stopped"));
+    const kind = (fx.node(g.node) || {}).kind;
     const li = h("li", { class: st, "data-idx": idx, "data-node": g.node },
       g.no ? h("span", { class: "tl-no" }, g.no) : h("span", { class: "bullet" }),
-      h("div", { class: "tl-head" }, h("b", null, label(g.node)), g.node === "__setup__" ? null : h("span", { class: "mono" }, g.node),
-        st === "running" ? h("span", { class: "muted small" }, "실행 중") : null,
+      h("div", { class: "tl-head" }, h("b", null, label(g.node)),
+        kind && KIND_PLAIN[kind] ? h("span", { class: "kchip" }, KIND_PLAIN[kind]) : null,
+        st === "running" ? h("span", { class: "muted small" }, "처리 중…") : null,
         waiting ? h("span", { class: "tag dark" }, "사람 확인 대기") : null),
-      h("div", { class: "tl-body" },
-        g.logs.length ? h("div", { class: "logs" }, g.logs.join("\n")) : null,
-        g.inner.map((x) => innerItems(x, emulated)),
-        g.answer !== undefined ? h("div", { class: "small" }, "사람의 답: ", h("b", null, typeof g.answer === "string" ? g.answer : JSON.stringify(g.answer))) : null,
-        updateView(g.update)));
+      h("div", { class: "tl-body" }, stepBody(g, fx)));
     if (g.node !== "__setup__") {
       li.addEventListener("mouseenter", () => refs.gr && refs.gr.select(g.node));
       li.addEventListener("mouseleave", () => refs.gr && refs.gr.select(null));
@@ -422,11 +521,11 @@ function refresh(ctx, scrollEnd = false) {
   });
   if (R.pending.length) ul.append(h("li", null, h("span", { class: "bullet" }), h("div", { class: "logs" }, R.pending.join("\n"))));
   if (R.status === "running" && !R.items.some((x) => !x.done)) {
-    ul.append(h("li", { class: "running" }, h("span", { class: "bullet" }), h("div", { class: "tl-head" }, h("span", { class: "muted small" }, "다음 노드 실행 중"))));
+    ul.append(h("li", { class: "running" }, h("span", { class: "bullet" }), h("div", { class: "tl-head" }, h("span", { class: "muted small" }, "다음 단계를 처리하는 중…"))));
   }
   log.append(ul);
-  if (R.status === "paused" && R.paused) log.append(pauseCard(ctx, label));
-  if (R.status === "done") log.append(finalCard(ctx));
+  if (R.status === "paused" && R.paused) log.append(pauseCard(ctx, fx));
+  if (R.status === "done") log.append(finalCard(ctx, fx));
   if (R.status === "error") log.append(errorCard(ctx));
   if (R.status === "stopped") log.append(h("p", { class: "muted small" }, "실행을 중지했습니다."));
   if (scrollEnd || nearEnd) log.scrollTop = log.scrollHeight;
@@ -434,7 +533,7 @@ function refresh(ctx, scrollEnd = false) {
 
 function inputSummary(R) {
   const main = R.draft.filter((f) => f.main);
-  const t = main.map((f) => `${f.kind === "messages" ? "메시지" : f.key}: ${clip(f.text, 24)}`).join(" · ");
+  const t = main.map((f) => `${f.kind === "messages" ? "메시지" : f.label}: ${clip(f.money ? won(Number(String(f.text).replace(/[,\s원]/g, ""))) : f.text, 24)}`).join(" · ");
   return clip(t, 120);
 }
 
