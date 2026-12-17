@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import queue
 import re
@@ -44,9 +45,59 @@ def sse(obj: dict) -> str:
     return "data: " + json.dumps(obj, ensure_ascii=False, default=str) + "\n\n"
 
 
+# 중간에서 응답을 모았다가 한꺼번에 보내는 프록시(예: Colab의 포트 연결)가 있어도 흘려보내도록
+# 처음에 빈 주석을 한 번 크게 보내고, 보낼 것이 없는 동안에는 1초마다 주석(heartbeat)을 보냅니다.
+# 화면(api.js)은 "data:"로 시작하지 않는 줄을 무시합니다.
+_SSE_PAD = ":" + " " * 4096 + "\n\n"
+_SSE_BEAT = ": ping" + " " * 1024 + "\n\n"
+
+
 def sse_response(gen) -> StreamingResponse:
-    return StreamingResponse(gen, media_type="text/event-stream",
-                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+    async def body():
+        loop = asyncio.get_running_loop()
+        out: asyncio.Queue = asyncio.Queue()
+        stop = threading.Event()
+        done = object()
+
+        def put(item):
+            try:
+                loop.call_soon_threadsafe(out.put_nowait, item)
+            except RuntimeError:   # 서버가 꺼지는 중
+                pass
+
+        def pump():
+            try:
+                for item in gen:
+                    put(item)
+                    if stop.is_set():   # 브라우저가 연결을 끊음 → 다음 yield에서 멈춤 (예전과 같은 동작)
+                        break
+            except Exception as e:  # noqa: BLE001
+                _log_exc("스트리밍")
+                put(sse({"type": "error", "error": f"처리 중 오류가 났습니다: {type(e).__name__}: {e}"}))
+            finally:
+                try:
+                    gen.close()
+                except Exception:  # noqa: BLE001
+                    pass
+                put(done)
+
+        threading.Thread(target=pump, daemon=True).start()
+        try:
+            yield _SSE_PAD
+            while True:
+                try:
+                    item = await asyncio.wait_for(out.get(), timeout=1.0)
+                except asyncio.TimeoutError:
+                    yield _SSE_BEAT
+                    continue
+                if item is done:
+                    break
+                yield item
+        finally:
+            stop.set()
+
+    return StreamingResponse(body(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"})
 
 
 def _load(pid: str) -> dict:
@@ -328,7 +379,7 @@ def chat(pid: str, body: ChatIn):
             system = prompts.design_system_prompt(p.get("design"), settings_mod.PROVIDERS[provider]["label"],
                                                   settings_mod.agent_model(s))
             history = _history(p)
-            raw, sent, drawing = "", "", False
+            raw, sent, drawing, replied, shown = "", "", False, False, 0.0
             try:
                 for chunk in llm.stream_text(s, system, history, max_tokens=8000):
                     raw += chunk
@@ -336,9 +387,16 @@ def chat(pid: str, body: ChatIn):
                     if len(r) > len(sent) and r.startswith(sent):
                         yield sse({"type": "delta", "text": r[len(sent):]})
                         sent = r
+                    # 보이는 답이 끝난 뒤에도 AI는 질문과 설계 JSON을 쓰고 있으니, 멈춘 것처럼 보이지 않게 진행 상황을 알립니다
+                    if not replied and "</reply>" in raw:
+                        replied = True
+                        yield sse({"type": "status", "text": "질문과 설계안을 정리하는 중"})
                     if not drawing and "<design>" in raw:
                         drawing = True
-                        yield sse({"type": "status", "text": "설계안을 그리는 중"})
+                    if drawing and time.time() - shown > 0.8:
+                        shown = time.time()
+                        n = len(raw) - raw.find("<design>")
+                        yield sse({"type": "status", "text": f"설계안을 그리는 중 · {n:,}자"})
             except llm.LLMError as e:
                 if added:
                     p["messages"].pop()

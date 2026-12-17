@@ -15,7 +15,7 @@ export function mountProject(root, pid) {
     pid, project: null, tab: "flow", selected: null,
     streaming: false, streamText: "", streamStatus: "", chatError: null, abort: null,
     generating: false, genSteps: [], genError: null, genAbort: null,
-    newFlow: false, codeFocus: null, run: null, runAbort: null, runRefs: null,
+    newFlow: false, codeFocus: null, run: null, runAbort: null, runRefs: null, runChat: false,
     disposed: false, pollTimer: null,
   };
 
@@ -31,8 +31,9 @@ export function mountProject(root, pid) {
   const inspector = h("div", { class: "inspector", hidden: true });
   const chat = h("section", { class: "chat" }, list, readyBox, composer, inspector);
   const panel = h("section", { class: "panel" });
+  const pBody = h("div", { class: "p-body" }, chat, panel);
   const wrap = h("div", { style: { display: "flex", flexDirection: "column", height: "100%", minHeight: 0 } },
-    header, h("div", { class: "p-body" }, chat, panel));
+    header, pBody);
   root.append(wrap);
 
   const ctx = {
@@ -56,6 +57,11 @@ export function mountProject(root, pid) {
     },
     generate: () => generate(),
     rerender: () => renderPanelArea(),
+    // 실행 탭에서는 설계 대화를 접어 그래프와 결과를 넓게 봅니다
+    toggleRunChat() {
+      view.runChat = !view.runChat;
+      renderPanelArea();
+    },
   };
 
   // ── 입력창 ─────────────────────────────────────────────
@@ -230,7 +236,8 @@ export function mountProject(root, pid) {
       last.append(h("span", { class: "caret" }));
     }
     clear(view.streamStatusEl);
-    const status = view.streamStatus || (view.streamText ? "" : (view.project.design ? "설계안을 검토하는 중" : "요구사항을 읽고 첫 설계안을 만드는 중"));
+    const status = view.streamStatus || (view.streamText ? (view.waitingAI ? "AI가 이어서 쓰는 중" : "")
+      : (view.project.design ? "설계안을 검토하는 중" : "요구사항을 읽고 첫 설계안을 만드는 중"));
     if (status) view.streamStatusEl.append(h("span", { class: "spin" }), h("span", { class: "dots" }, status));
     scrollChat();
   }
@@ -283,7 +290,8 @@ export function mountProject(root, pid) {
       b.addEventListener("click", () => ctx.setTab(id));
       return b;
     }));
-    const body = h("div", { class: "panel-body" });
+    pBody.classList.toggle("run-wide", view.tab === "run" && !view.runChat);
+    const body = h("div", { class: `panel-body tab-${view.tab}` });
     body.append(renderPanel(ctx));
     panel.append(tabs, body);
     panel.dataset.tab = view.tab;
@@ -326,10 +334,17 @@ export function mountProject(root, pid) {
     const ctrl = new AbortController();
     view.abort = ctrl;
     let restore = null, gotTurn = false;
+    // 답을 쓰다가 1.5초 넘게 글자가 오지 않으면 멈춘 게 아니라 기다리는 중임을 알립니다
+    let lastDelta = Date.now();
+    view.waitingAI = false;
+    const waitTimer = setInterval(() => {
+      const wait = view.streaming && !!view.streamText && !view.streamStatus && Date.now() - lastDelta > 1500;
+      if (wait !== view.waitingAI) { view.waitingAI = wait; updateStream(); }
+    }, 400);
     try {
       await stream(`/api/projects/${pid}/chat`, payload || {}, (ev) => {
         if (view.disposed) return;
-        if (ev.type === "delta") { view.streamText += ev.text; view.streamStatus = ""; updateStream(); }
+        if (ev.type === "delta") { lastDelta = Date.now(); view.waitingAI = false; view.streamText += ev.text; view.streamStatus = ""; updateStream(); }
         else if (ev.type === "status") { view.streamStatus = ev.text; updateStream(); }
         else if (ev.type === "turn") {
           gotTurn = true;
@@ -345,6 +360,8 @@ export function mountProject(root, pid) {
     } catch (e) {
       view.chatError = e.message;
     }
+    clearInterval(waitTimer);
+    view.waitingAI = false;
     if (view.disposed) return;
     view.streaming = false;
     view.abort = null;

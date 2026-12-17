@@ -74,7 +74,9 @@ async function start(ctx) {
   const R = ctx.view.run;
   let input;
   try { input = collectInput(R); } catch (e) { toast(e.message); return; }
-  Object.assign(R, { status: "running", items: [], pending: [], paused: null, final: null, error: null, visited: [], active: null, started: Date.now(), ended: 0 });
+  Object.assign(R, { status: "running", items: [], pending: [], paused: null, final: null, error: null, visited: [], active: null, started: Date.now(), ended: 0, focus: null });
+  // 실행을 시작하면 입력값은 접어서 그래프와 기록을 넓게 보여 줍니다
+  if (ctx.view.runRefs && ctx.view.runRefs.form) ctx.view.runRefs.form.open = false;
   refresh(ctx, true);
   await consume(ctx, `/api/projects/${ctx.project.id}/run`, { input });
 }
@@ -286,6 +288,57 @@ function errorCard(ctx) {
       e.traceback ? h("details", null, h("summary", null, "자세한 오류 내용"), h("pre", null, e.traceback)) : null));
 }
 
+// 노드 실행마다 번호를 붙입니다 (그래프 배지와 오른쪽 기록이 같은 번호를 씁니다)
+function numberItems(R) {
+  let n = 0;
+  for (const g of R.items) g.no = g.node === "__setup__" ? null : ++n;
+  return n;
+}
+
+function jumpToItem(ctx, nodeId, label) {
+  const refs = ctx.view.runRefs;
+  const R = ctx.view.run;
+  const idx = R.items.map((g, i) => (g.node === nodeId ? i : -1)).filter((i) => i >= 0).pop();
+  if (refs.gr) refs.gr.select(nodeId);
+  if (idx === undefined) { toast(`${label(nodeId)}: 아직 실행되지 않은 노드입니다`); return; }
+  const li = refs.log.querySelector(`li[data-idx="${idx}"]`);
+  if (!li) return;
+  li.scrollIntoView({ block: "start", behavior: "smooth" });
+  li.classList.remove("flash");
+  void li.offsetWidth;
+  li.classList.add("flash");
+}
+
+function scrollLogTo(ctx, sel) {
+  const el = ctx.view.runRefs.log.querySelector(sel);
+  if (el) el.scrollIntoView({ block: "start", behavior: "smooth" });
+}
+
+function statusBar(ctx, label, steps) {
+  const R = ctx.view.run;
+  const secs = R.ended && R.started ? ((R.ended - R.started) / 1000).toFixed(1) : null;
+  const goBtn = (text, sel) => h("button", { class: "btn sm", onclick: () => scrollLogTo(ctx, sel) }, text);
+  switch (R.status) {
+    case "running":
+      return h("div", { class: "run-status running" }, h("span", { class: "spin" }),
+        h("span", null, R.active ? [h("b", null, label(R.active)), " 실행 중"] : "다음 노드로 넘어가는 중"));
+    case "paused": {
+      const node = (R.paused && (R.paused.next || [])[0]) || R.active;
+      return h("div", { class: "run-status paused" }, icon("alert"),
+        h("span", null, h("b", null, label(node)), "에서 멈춤 — 사람 확인 대기"), goBtn("답하러 가기", ".pause-card"));
+    }
+    case "done":
+      return h("div", { class: "run-status done" }, icon("check", 14),
+        h("span", null, h("b", null, "실행 완료"), ` · ${steps}단계${secs ? ` · ${secs}초` : ""}`), goBtn("결과 보기", ".final"));
+    case "error":
+      return h("div", { class: "run-status error" }, icon("alert"), h("span", null, h("b", null, "오류로 멈춤")), goBtn("오류 보기", ".err"));
+    case "stopped":
+      return h("div", { class: "run-status" }, h("span", null, "실행을 중지했습니다"));
+    default:
+      return h("div", { class: "run-status" }, h("span", { class: "muted" }, "실행 전 — 입력값을 확인하고 실행을 누르세요"));
+  }
+}
+
 function refresh(ctx, scrollEnd = false) {
   const refs = ctx.view.runRefs;
   if (!refs || !refs.pane.isConnected) return;
@@ -294,26 +347,39 @@ function refresh(ctx, scrollEnd = false) {
   const model = graphModel(P);
   const label = (id) => (id === "__setup__" ? "코드 불러오기" : (model.nodes.find((n) => n.id === id) || {}).label || id);
   const emulated = new Set((P.code.build && P.code.build.emulated_tools) || []);
-  const scroller = refs.pane.closest(".panel-body");
-  const nearEnd = scroller && scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 160;
+  const log = refs.log;
+  const nearEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 160;
+  const steps = numberItems(R);
 
-  // 그래프
+  // 그래프 — 실행 순서 번호, 지금 실행 중인 노드, 사람 확인을 기다리는 노드를 표시합니다
+  const order = new Map();
+  for (const g of R.items) if (g.no) order.set(g.node, [...(order.get(g.node) || []), g.no]);
+  const pausedNode = R.status === "paused" ? ((R.paused && (R.paused.next || [])[0]) || R.active) : null;
+  const prevTop = refs.graphBox.scrollTop, prevLeft = refs.graphBox.scrollLeft;
   clear(refs.graphBox);
-  const gr = renderGraph(model, { compact: true });
-  gr.highlight({ visited: R.visited, active: R.active, done: R.status === "done" });
-  const prevScroll = refs.graphBox.scrollTop;
+  const gr = renderGraph(model, { compact: true, onNodeClick: (id) => jumpToItem(ctx, id, label) });
+  gr.el.style.minWidth = `${Math.round(gr.layout.width * 0.6)}px`;
+  gr.highlight({ visited: R.visited, active: R.active, done: R.status === "done", paused: pausedNode, order });
   refs.graphBox.append(gr.el);
-  refs.graphBox.scrollTop = prevScroll;
-  // 지금 실행 중인 노드(없으면 마지막으로 지난 노드)가 보이도록 그래프 상자를 스크롤합니다
+  refs.graphBox.scrollTop = prevTop;
+  refs.graphBox.scrollLeft = prevLeft;
+  refs.gr = gr;
+  // 지금 실행 중인 노드(없으면 마지막으로 지난 노드)가 바뀌면 그 노드가 보이도록 그래프를 스크롤합니다
   const focusId = R.active || (R.status === "done" ? "END" : R.visited[R.visited.length - 1]);
-  const fn = focusId && gr.layout.nodes.find((n) => n.id === focusId);
-  if (fn) {
-    requestAnimationFrame(() => {
-      const box = refs.graphBox;
-      const scale = gr.el.getBoundingClientRect().width / gr.layout.width || 1;
-      box.scrollTop = Math.max(0, fn.y * scale - box.clientHeight / 2);
-    });
+  if (focusId && focusId !== R.focus) {
+    R.focus = focusId;
+    const fn = gr.layout.nodes.find((n) => n.id === focusId);
+    if (fn) {
+      requestAnimationFrame(() => {
+        const box = refs.graphBox;
+        const scale = gr.el.getBoundingClientRect().width / gr.layout.width || 1;
+        const top = fn.y * scale - box.clientHeight / 2;
+        box.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+      });
+    }
   }
+  clear(refs.status);
+  refs.status.append(statusBar(ctx, label, steps));
 
   // 버튼
   clear(refs.actions);
@@ -325,19 +391,21 @@ function refresh(ctx, scrollEnd = false) {
     h("button", { class: "btn ghost sm", disabled: busy, onclick: () => { R.draft = null; ctx.rerender(); } }, "입력 되돌리기"),
     h("span", { class: "muted" }, `실행하면 ${providerLabel(P.code.provider)} API를 호출합니다 (요금 발생).`)]);
 
-  // 진행 기록
-  clear(refs.timeline);
+  // 진행 기록 — 번호는 그래프의 번호와 같습니다
+  clear(log);
+  log.append(h("div", { class: "run-col-title" }, "실행 기록", h("span", { class: "muted" }, "번호 = 그래프의 실행 순서")));
   if (R.status === "idle") {
-    refs.timeline.append(h("p", { class: "muted small", style: { marginTop: "16px" } },
-      "실행하면 노드가 지나가는 순서대로 여기에 기록됩니다. Agent 노드 안에서는 어떤 Tool을 왜 불렀고 Emulator가 무엇을 돌려줬는지도 보입니다."));
+    log.append(h("p", { class: "muted small" },
+      "실행하면 노드가 지나가는 순서대로 여기에 기록됩니다. Agent 노드 안에서는 어떤 Tool을 왜 불렀고 Emulator가 무엇을 돌려줬는지도 보입니다. ",
+      "그래프의 노드를 누르면 그 노드의 결과로 이동하고, 기록에 마우스를 올리면 그래프에서 해당 노드가 표시됩니다."));
     return;
   }
   const ul = h("ul", { class: "timeline" });
-  for (const g of R.items) {
+  R.items.forEach((g, idx) => {
     const waiting = !g.done && R.status === "paused";
     const st = g.done ? "done" : (waiting ? "waiting" : (R.status === "running" ? "running" : "stopped"));
-    ul.append(h("li", { class: st },
-      h("span", { class: "bullet" }),
+    const li = h("li", { class: st, "data-idx": idx, "data-node": g.node },
+      g.no ? h("span", { class: "tl-no" }, g.no) : h("span", { class: "bullet" }),
       h("div", { class: "tl-head" }, h("b", null, label(g.node)), g.node === "__setup__" ? null : h("span", { class: "mono" }, g.node),
         st === "running" ? h("span", { class: "muted small" }, "실행 중") : null,
         waiting ? h("span", { class: "tag dark" }, "사람 확인 대기") : null),
@@ -345,18 +413,29 @@ function refresh(ctx, scrollEnd = false) {
         g.logs.length ? h("div", { class: "logs" }, g.logs.join("\n")) : null,
         g.inner.map((x) => innerItems(x, emulated)),
         g.answer !== undefined ? h("div", { class: "small" }, "사람의 답: ", h("b", null, typeof g.answer === "string" ? g.answer : JSON.stringify(g.answer))) : null,
-        updateView(g.update))));
-  }
+        updateView(g.update)));
+    if (g.node !== "__setup__") {
+      li.addEventListener("mouseenter", () => refs.gr && refs.gr.select(g.node));
+      li.addEventListener("mouseleave", () => refs.gr && refs.gr.select(null));
+    }
+    ul.append(li);
+  });
   if (R.pending.length) ul.append(h("li", null, h("span", { class: "bullet" }), h("div", { class: "logs" }, R.pending.join("\n"))));
   if (R.status === "running" && !R.items.some((x) => !x.done)) {
     ul.append(h("li", { class: "running" }, h("span", { class: "bullet" }), h("div", { class: "tl-head" }, h("span", { class: "muted small" }, "다음 노드 실행 중"))));
   }
-  refs.timeline.append(ul);
-  if (R.status === "paused" && R.paused) refs.timeline.append(pauseCard(ctx, label));
-  if (R.status === "done") refs.timeline.append(finalCard(ctx));
-  if (R.status === "error") refs.timeline.append(errorCard(ctx));
-  if (R.status === "stopped") refs.timeline.append(h("p", { class: "muted small" }, "실행을 중지했습니다."));
-  if (scroller && (scrollEnd || nearEnd) && R.status !== "idle") scroller.scrollTop = scroller.scrollHeight;
+  log.append(ul);
+  if (R.status === "paused" && R.paused) log.append(pauseCard(ctx, label));
+  if (R.status === "done") log.append(finalCard(ctx));
+  if (R.status === "error") log.append(errorCard(ctx));
+  if (R.status === "stopped") log.append(h("p", { class: "muted small" }, "실행을 중지했습니다."));
+  if (scrollEnd || nearEnd) log.scrollTop = log.scrollHeight;
+}
+
+function inputSummary(R) {
+  const main = R.draft.filter((f) => f.main);
+  const t = main.map((f) => `${f.kind === "messages" ? "메시지" : f.key}: ${clip(f.text, 24)}`).join(" · ");
+  return clip(t, 120);
 }
 
 export function runPane(ctx) {
@@ -367,17 +446,28 @@ export function runPane(ctx) {
   if (!v.run) v.run = newRun();
   const R = v.run;
   if (!R.draft) R.draft = makeDraft(P.code.build.sample_input, P.design);
+  R.focus = null;
 
-  const pane = h("div", { class: "pane" });
+  const pane = h("div", { class: "pane run-pane" });
+  const status = h("div");
   const graphBox = h("div", { class: "run-graph" });
   const actions = h("div", { class: "run-actions" });
-  const timeline = h("div");
+  const log = h("div", { class: "run-log" });
+  const form = h("details", { class: "run-input", open: R.status === "idle" },
+    h("summary", null, h("b", null, "입력값"), h("span", { class: "muted" }, inputSummary(R))),
+    buildForm(ctx));
+  const chatBtn = h("button", { class: "btn ghost sm", onclick: () => ctx.toggleRunChat() },
+    v.runChat ? "그래프·결과 넓게 보기" : "설계 대화 펼치기");
   append(pane, [
     h("div", { class: "pane-head" }, h("div", null, h("h2", null, "실행해 보기"),
-      h("div", { class: "sub" }, `에이전트 모델 ${P.code.agent_model} · 사내 API Tool 결과는 LLMToolEmulator가 만듭니다`))),
+      h("div", { class: "sub" }, `에이전트 모델 ${P.code.agent_model} · 사내 API Tool 결과는 LLMToolEmulator가 만듭니다`)), chatBtn),
     !isFresh(P) ? h("div", { class: "notice", style: { marginBottom: "12px" } }, icon("alert"), "설계가 바뀌었습니다. 지금 실행하는 것은 이전 설계로 만든 코드입니다.") : null,
-    graphBox, buildForm(ctx), actions, timeline]);
-  v.runRefs = { pane, graphBox, actions, timeline };
+    form, actions,
+    h("div", { class: "run-split" },
+      h("div", { class: "run-graph-col" }, status, graphBox,
+        h("div", { class: "run-legend" }, "번호 = 실행 순서 · 검은 노드 = 지나간 노드 · 노드를 누르면 그 결과로 이동")),
+      log)]);
+  v.runRefs = { pane, graphBox, actions, log, status, form, gr: null };
   queueMicrotask(() => refresh(ctx));
   return pane;
 }

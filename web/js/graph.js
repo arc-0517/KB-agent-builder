@@ -371,6 +371,7 @@ export function renderGraph(model, opts = {}) {
   }
 
   const nodeEls = new Map();
+  const nodeById = new Map(g.nodes.map((n) => [n.id, n]));
   for (const n of g.nodes) {
     const x = n.x - n.w / 2, y = n.y - n.h / 2;
     let el;
@@ -409,12 +410,33 @@ export function renderGraph(model, opts = {}) {
     select(id) {
       for (const [nid, el] of nodeEls) el.classList.toggle("selected", nid === id);
     },
-    highlight({ visited = [], active = null, done = false } = {}) {
+    // visited: 지나간 노드 순서, active: 지금 실행 중(또는 멈춘) 노드, paused: 사람 확인을 기다리는 노드,
+    // order: 노드 id → 실행 순서 번호 목록 (실행 기록의 번호와 같음)
+    highlight({ visited = [], active = null, done = false, paused = null, order = null } = {}) {
       const vis = new Set(visited);
       svg.classList.toggle("tracing", visited.length > 0 || !!active);
       for (const [nid, el] of nodeEls) {
         el.classList.toggle("visited", vis.has(nid) || (nid === "START" && (visited.length > 0 || !!active)) || (nid === "END" && done));
         el.classList.toggle("active", nid === active);
+        el.classList.toggle("paused", nid === paused);
+        el.querySelectorAll(".gbadge, .gstate").forEach((x) => x.remove());
+        const n = nodeById.get(nid);
+        if (!n || n.terminal) continue;
+        const nums = order && order.get(nid);
+        if (nums && nums.length) {
+          const t = nums.length > 3 ? `…${nums.slice(-3).join(",")}` : nums.join(",");
+          const w = Math.max(24, textWidth(t, 14) + 12);
+          el.append(s("g", { class: "gbadge", transform: `translate(${-10},${-12})` },
+            s("rect", { width: w, height: 24, rx: 12 }),
+            s("text", { x: w / 2, y: 17, "text-anchor": "middle" }, t)));
+        }
+        if (nid === active || nid === paused) {
+          const t = nid === paused ? "사람 확인 대기" : "실행 중";
+          const w = textWidth(t, 13) + 18;
+          el.append(s("g", { class: "gstate" + (nid === paused ? " wait" : ""), transform: `translate(${n.w - w + 8},${-13})` },
+            s("rect", { width: w, height: 24, rx: 12 }),
+            s("text", { x: w / 2, y: 16.5, "text-anchor": "middle" }, t)));
+        }
       }
       const seq = ["START", ...visited, ...(active && !vis.has(active) ? [active] : []), ...(done ? ["END"] : [])];
       const pairs = new Set();
