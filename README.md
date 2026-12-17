@@ -9,37 +9,122 @@
 - 만든 코드는 `.py` 또는 `.ipynb`(Colab 노트북)로 내려받습니다.
 - 1~2주차 개념 15개를 그림과 코드 설명으로 다시 읽고, **AI 튜터**에게 질문할 수 있습니다.
 
-> 앱은 **내 컴퓨터에서만** 돌아갑니다. 브라우저로 화면을 보지만 인터넷에 공개되지 않습니다.
-
 ---
 
 ## 목차
 
-1. [준비하기 (VS Code · Python 설치)](#1-준비하기-vs-code--python-설치)
-2. [내려받기](#2-내려받기)
-3. [실행하기](#3-실행하기)
-4. [처음 설정 (한 번만)](#4-처음-설정-한-번만)
-5. [수업 따라하기](#5-수업-따라하기)
-6. [만든 코드 쓰기](#6-만든-코드-쓰기)
-7. [수업 개념 읽기와 AI 튜터](#7-수업-개념-읽기와-ai-튜터)
-8. [문제 해결](#8-문제-해결)
-9. [알아 두기](#9-알아-두기)
+- [실행 방법 고르기](#실행-방법-고르기)
+  - [방법 A. Google Colab으로 하는 법](#방법-a-google-colab으로-하는-법) ← 설치 없이 바로
+  - [방법 B. Windows + VS Code에서 하는 법](#방법-b-windows--vs-code에서-하는-법)
+1. [처음 설정 (한 번만)](#1-처음-설정-한-번만)
+2. [수업 따라하기](#2-수업-따라하기)
+3. [만든 코드 쓰기](#3-만든-코드-쓰기)
+4. [수업 개념 읽기와 AI 튜터](#4-수업-개념-읽기와-ai-튜터)
+5. [문제 해결](#5-문제-해결)
+6. [알아 두기](#6-알아-두기)
 
 ---
 
-## 1. 준비하기 (VS Code · Python 설치)
+## 실행 방법 고르기
 
-이 안내는 **Windows 10/11 + VS Code 터미널** 기준입니다. 설치부터 실행까지 모두 VS Code 터미널에 명령어를 붙여 넣어 진행합니다.
+두 방법 중 하나를 고릅니다. 앱 화면과 기능은 똑같습니다.
 
-| 준비물 | 설명 |
-|---|---|
-| Windows 10 또는 11 | |
-| VS Code | 아래 1-1에서 설치합니다. |
-| API Key 하나 | OpenAI(GPT) 또는 Anthropic(Claude) 중 하나. 1~2주차 수업에서 쓰던 키를 그대로 씁니다. |
-| 인터넷 연결 | 설치할 때와 AI를 부를 때 씁니다. |
-| 브라우저 | Chrome 또는 Edge를 권장합니다. |
+| | 방법 A. Google Colab | 방법 B. Windows + VS Code |
+|---|---|---|
+| 내 컴퓨터에 설치 | **없음** (브라우저와 Google 계정만) | VS Code, Python, Git |
+| 준비 시간 | 2~3분 | 처음 15~20분 (다음부터 몇 초) |
+| 앱이 돌아가는 곳 | Google Colab 서버 | 내 컴퓨터 |
+| 앱 화면 | 내 브라우저의 새 탭 | 내 브라우저의 새 탭 |
+| 만든 프로젝트 보관 | Colab 런타임이 끝나면 **사라짐** (코드는 내려받아 보관) | 내 컴퓨터에 계속 남음 |
+| 이럴 때 | 수업 시간에 바로 시작할 때, 회사 PC에 설치가 막혀 있을 때 | 집이나 내 PC에서 계속 쓰고 싶을 때 |
 
-### 1-1. VS Code 설치하고 터미널 열기
+두 방법 모두 **API Key 하나**(OpenAI 또는 Anthropic, 1~2주차 수업에서 쓰던 키)가 필요합니다. 브라우저는 Chrome을 권장합니다.
+
+---
+
+## 방법 A. Google Colab으로 하는 법
+
+내 컴퓨터에 아무것도 설치하지 않습니다. Colab에서 앱을 켜고, 내 브라우저의 **새 탭**에서 앱 화면을 엽니다.
+
+### A-1. 시작 노트북 열기
+
+1. Chrome에서 Google 계정으로 로그인되어 있는지 확인합니다.
+2. 아래 버튼을 누릅니다. Colab에 시작 노트북(`colab_start.ipynb`)이 열립니다.
+
+   [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/arc-0517/KB-agent-builder/blob/main/colab_start.ipynb)
+
+   버튼이 안 되면 이 주소를 주소창에 붙여 넣습니다.
+   `https://colab.research.google.com/github/arc-0517/KB-agent-builder/blob/main/colab_start.ipynb`
+
+### A-2. 셀을 위에서부터 실행하기
+
+각 코드 셀 왼쪽의 **▶** 버튼을 누르거나, 셀을 클릭하고 `Shift + Enter`를 누릅니다.
+
+| 셀 | 하는 일 | 걸리는 시간 |
+|---|---|---|
+| **1단계. 내려받고 설치하기** | GitHub에서 앱을 받고 필요한 패키지를 설치합니다. | 1~3분 |
+| **2단계. (선택) API Key 불러오기** | Colab 보안 비밀에 등록한 키를 앱에 넘깁니다. 건너뛰어도 됩니다. | 몇 초 |
+| **3단계. 앱 켜고 열기** | 앱을 켜고 **「에이전트 빌더 열기」** 링크를 보여 줍니다. | 몇 초 |
+
+- 처음 실행하면 "경고: 이 노트북은 Google에서 작성하지 않았습니다"가 뜹니다. **무시하고 계속**을 누릅니다.
+- 1단계에서 빨간 글씨로 `pip's dependency resolver ...` 같은 경고가 나와도, 마지막에 `설치 완료`가 나오면 괜찮습니다.
+- 2단계를 쓰려면 먼저 왼쪽 **열쇠 아이콘(보안 비밀)** → **새 보안 비밀 추가** → 이름 `OPENAI_API_KEY`(Claude면 `ANTHROPIC_API_KEY`), 값에 키를 넣고 **노트북 액세스**를 켭니다. 2단계를 건너뛰었다면 앱을 연 뒤 설정 창에 키를 붙여 넣으면 됩니다.
+
+### A-3. 앱 열기
+
+3단계 셀 아래에 나온 **「에이전트 빌더 열기」** 를 누르면 새 탭에 앱이 열립니다. 그다음은 [1. 처음 설정](#1-처음-설정-한-번만)으로 갑니다.
+
+### A-4. Colab에서 꼭 알아 둘 것
+
+- **Colab 탭을 닫지 마세요.** 앱은 Colab 안에서 돌아갑니다. Colab 탭을 닫거나 오래(약 90분) 아무것도 안 하면 런타임이 끊기고 앱도 꺼집니다.
+- **런타임이 끊기면 설정과 프로젝트가 사라집니다.** 만든 코드는 앱의 **코드** 탭에서 `.py`/`.ipynb`로 내려받아 두세요. 다시 하려면 1단계부터 다시 실행합니다.
+- 앱 주소는 **지금 Colab에 로그인한 Google 계정의 브라우저에서만** 열립니다. 다른 사람에게 주소를 보내도 열리지 않습니다.
+- 앱을 끄려면 노트북 맨 아래 **앱 끄기** 셀을 실행하거나 **런타임 → 런타임 연결 해제 및 삭제**를 누릅니다.
+
+<details>
+<summary>시작 노트북 없이 새 Colab 노트북에 직접 붙여 넣어 하는 법</summary>
+
+새 노트북(https://colab.research.google.com → **새 노트북**)을 만들고, 아래 두 셀을 차례로 붙여 넣어 실행합니다.
+
+**셀 1 — 내려받고 설치하기**
+```python
+import os
+APP_DIR = "/content/KB-agent-builder"
+if os.path.exists(APP_DIR):
+    !git -C {APP_DIR} pull -q
+else:
+    !git clone -q https://github.com/arc-0517/KB-agent-builder.git {APP_DIR}
+!pip install -q -r {APP_DIR}/requirements.txt
+```
+
+**셀 2 — 앱 켜고 링크 만들기**
+```python
+import socket, subprocess, sys, time
+from IPython.display import HTML, display
+from google.colab.output import eval_js
+
+PORT = 8765
+subprocess.run(["pkill", "-f", "uvicorn app.main:app"], check=False)
+server = subprocess.Popen(
+    [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(PORT)],
+    cwd=APP_DIR, stdout=open("/content/agent_builder.log", "w"), stderr=subprocess.STDOUT)
+for _ in range(120):
+    try:
+        socket.create_connection(("127.0.0.1", PORT), timeout=0.5).close(); break
+    except OSError:
+        time.sleep(0.5)
+url = eval_js(f"google.colab.kernel.proxyPort({PORT})")
+display(HTML(f'<a href="{url}" target="_blank">에이전트 빌더 열기</a>'))
+```
+</details>
+
+---
+
+## 방법 B. Windows + VS Code에서 하는 법
+
+**Windows 10/11 + VS Code 터미널** 기준입니다. 설치부터 실행까지 모두 VS Code 터미널에 명령어를 붙여 넣어 진행합니다.
+
+### B-1. VS Code 설치하고 터미널 열기
 
 1. https://code.visualstudio.com 에서 **Download for Windows**를 눌러 설치합니다. 설치 중 나오는 체크 항목은 기본값 그대로 두고 **다음**을 누르면 됩니다.
 2. VS Code를 엽니다.
@@ -52,13 +137,11 @@
    | `PS C:\Users\사용자이름>` | PowerShell (VS Code 기본값) |
    | `C:\Users\사용자이름>` | cmd (명령 프롬프트) |
 
-   **어느 쪽이어도 괜찮습니다.** 이 README의 명령어는 두 터미널에서 똑같이 동작합니다.
+   **어느 쪽이어도 괜찮습니다.** 아래 명령어는 두 터미널에서 똑같이 동작합니다.
 
-> 명령어 입력 방법: 아래 회색 상자의 명령어를 복사해 터미널에 붙여 넣고(`Ctrl+V` 또는 마우스 오른쪽 클릭) `Enter`를 누릅니다. 상자에 여러 줄이 있으면 **한 줄씩** 붙여 넣고 실행합니다.
+> 명령어 입력 방법: 회색 상자의 명령어를 복사해 터미널에 붙여 넣고(`Ctrl+V` 또는 마우스 오른쪽 클릭) `Enter`를 누릅니다. 상자에 여러 줄이 있으면 **한 줄씩** 붙여 넣고 실행합니다.
 
-### 1-2. Python 설치 확인
-
-터미널에 입력합니다.
+### B-2. Python 설치 확인
 
 ```
 python --version
@@ -66,11 +149,11 @@ python --version
 
 | 결과 | 다음 할 일 |
 |---|---|
-| `Python 3.10` 이상 (예: `Python 3.12.8`) | 이미 설치되어 있습니다. **1-4**로 갑니다. |
-| `Python 3.9` 이하 | 1-3에서 새 버전을 설치합니다. |
-| 아무것도 안 나옴, 오류, 또는 Microsoft Store가 열림 | Python이 없습니다. 1-3에서 설치합니다. (Store가 열렸으면 닫습니다.) |
+| `Python 3.10` 이상 (예: `Python 3.12.8`) | 이미 설치되어 있습니다. **B-4**로 갑니다. |
+| `Python 3.9` 이하 | B-3에서 새 버전을 설치합니다. |
+| 아무것도 안 나옴, 오류, 또는 Microsoft Store가 열림 | Python이 없습니다. B-3에서 설치합니다. (Store가 열렸으면 닫습니다.) |
 
-### 1-3. Python 설치 (터미널에서)
+### B-3. Python 설치 (터미널에서)
 
 Windows에 들어 있는 설치 도구(`winget`)로 설치합니다. 아래 명령어는 **한 줄**입니다. 통째로 복사해 붙여 넣으세요.
 
@@ -81,26 +164,24 @@ winget install -e --id Python.Python.3.12 --source winget --accept-source-agreem
 - 작은 설치 진행 창이 잠깐 떴다가 사라집니다. 터미널에 `설치 성공` 또는 `Successfully installed`가 나오면 끝입니다.
 - `PrependPath=1`이 "Add python.exe to PATH"를 체크한 것과 같습니다. 그래서 `python` 명령으로 바로 쓸 수 있습니다.
 
-> `winget`을 찾을 수 없다는 오류가 나면 [문제 해결](#8-문제-해결)의 첫 줄을 보세요.
+> `winget`을 찾을 수 없다는 오류가 나면 [문제 해결](#5-문제-해결)의 Windows 표 첫 줄을 보세요.
 
-### 1-4. Git 설치 (터미널에서)
-
-수업 코드를 내려받고, 나중에 새 버전을 받을 때 씁니다. 먼저 있는지 확인합니다.
+### B-4. Git 설치 (터미널에서)
 
 ```
 git --version
 ```
 
-`git version 2.xx...`가 나오면 이미 있으니 **1-5**로 갑니다. 오류가 나면 설치합니다.
+`git version 2.xx...`가 나오면 이미 있으니 **B-5**로 갑니다. 오류가 나면 설치합니다.
 
 ```
 winget install -e --id Git.Git --source winget --accept-source-agreements --accept-package-agreements
 ```
 
 - "이 앱이 디바이스를 변경하도록 허용하시겠어요?" 창이 뜨면 **예**를 누릅니다.
-- 회사 PC라 관리자 권한이 없어서 설치가 안 되면 Git 없이도 됩니다. 2번의 **방법 B**로 내려받으세요.
+- 회사 PC라 관리자 권한이 없어서 설치가 안 되면 Git 없이도 됩니다. B-6의 **② ZIP으로 받기**를 쓰세요.
 
-### 1-5. VS Code 다시 열기 (꼭 하세요)
+### B-5. VS Code 다시 열기 (꼭 하세요)
 
 새로 설치한 Python·Git은 **VS Code를 완전히 껐다가 다시 열어야** 터미널에서 인식됩니다.
 
@@ -113,16 +194,11 @@ python --version
 git --version
 ```
 
-`Python 3.12.x`와 `git version 2.xx`가 나오면 준비가 끝났습니다.
-여전히 안 나오면 컴퓨터를 한 번 재시작하고 다시 확인합니다.
+`Python 3.12.x`와 `git version 2.xx`가 나오면 준비가 끝났습니다. 여전히 안 나오면 컴퓨터를 한 번 재시작하고 다시 확인합니다.
 
----
+### B-6. 내려받기
 
-## 2. 내려받기
-
-수업 폴더는 `C:\kb-class`로 만듭니다. 한글이나 OneDrive가 들어간 경로에서는 설치 오류가 날 수 있어서 짧은 영어 경로를 씁니다.
-
-터미널에서 아래를 **한 줄씩** 실행합니다.
+수업 폴더는 `C:\kb-class`로 만듭니다. 한글이나 OneDrive가 들어간 경로에서는 설치 오류가 날 수 있어서 짧은 영어 경로를 씁니다. 아래를 **한 줄씩** 실행합니다.
 
 ```
 mkdir C:\kb-class
@@ -133,7 +209,7 @@ cd C:\kb-class
 >
 > cmd에서 터미널 위치가 `D:\...`처럼 C 드라이브가 아니면 `cd C:\kb-class`가 이동하지 않습니다. 이때는 `C:`를 먼저 입력하고 `Enter`를 누른 뒤 다시 `cd C:\kb-class`를 입력합니다.
 
-**방법 A — Git으로 받기 (권장)**
+**① Git으로 받기 (권장)**
 
 ```
 git clone https://github.com/arc-0517/KB-agent-builder.git
@@ -142,7 +218,7 @@ cd KB-agent-builder
 
 나중에 강사가 새 버전을 올렸다고 하면, 이 폴더에서 `git pull` 한 줄이면 됩니다. (내 설정과 프로젝트는 `data/` 폴더에 있어서 지워지지 않습니다.)
 
-**방법 B — Git 없이 ZIP으로 받기**
+**② ZIP으로 받기 (Git이 없을 때)**
 
 ```
 curl.exe -L -o KB-agent-builder.zip https://github.com/arc-0517/KB-agent-builder/archive/refs/heads/main.zip
@@ -158,11 +234,9 @@ cd KB-agent-builder-main
 dir
 ```
 
----
+### B-7. 실행하기
 
-## 3. 실행하기
-
-2번에서 이동한 폴더(`C:\kb-class\KB-agent-builder`, ZIP으로 받았다면 `C:\kb-class\KB-agent-builder-main`)에서 실행합니다.
+B-6에서 이동한 폴더(`C:\kb-class\KB-agent-builder`, ZIP으로 받았다면 `C:\kb-class\KB-agent-builder-main`)에서 실행합니다.
 
 ```
 python run.py
@@ -173,7 +247,9 @@ python run.py
 - 앱을 쓰는 동안에는 **터미널에서 앱이 계속 돌아가고 있어야** 합니다. 이 터미널에는 다른 명령어를 입력하지 마세요.
 - **끄는 법:** 터미널을 클릭하고 `Ctrl` + `C`를 누릅니다.
 
-### 다음에 다시 실행할 때
+그다음은 [1. 처음 설정](#1-처음-설정-한-번만)으로 갑니다.
+
+**다음에 다시 실행할 때**
 
 1. VS Code를 열고 **파일(File) → 폴더 열기(Open Folder)** 에서 `C:\kb-class\KB-agent-builder`를 엽니다.
    - "이 폴더의 작성자를 신뢰하십니까?" 창이 뜨면 **예, 작성자를 신뢰합니다**를 누릅니다.
@@ -197,12 +273,13 @@ python run.py
 
 ---
 
-## 4. 처음 설정 (한 번만)
+## 1. 처음 설정 (한 번만)
 
-처음 열면 설정 창이 뜹니다. 나중에 바꾸려면 왼쪽 아래 **설정**을 누릅니다.
+앱을 처음 열면 설정 창이 뜹니다. 나중에 바꾸려면 왼쪽 아래 **설정**을 누릅니다.
 
 1. **AI 제공사**: OpenAI (GPT) 또는 Anthropic (Claude)를 고릅니다.
 2. **API Key**: 키를 붙여 넣고 **연결 확인**을 누릅니다. "연결되었습니다"가 나오면 됩니다.
+   - Colab 2단계에서 보안 비밀로 키를 불러왔다면 "환경 변수의 키를 쓰는 중"이라고 나옵니다. 붙여 넣지 않아도 됩니다.
 3. **대화 모델**: 앱과 설계를 이야기하고 코드를 쓰는 모델입니다. `(추천)` 표시된 것을 고르면 됩니다.
 4. **에이전트 코드 모델**: 만든 에이전트가 실행될 때 쓰는 모델입니다. 실습에는 작은 모델(`gpt-4o-mini`, `claude-haiku-...`)이면 충분합니다.
 5. **저장**을 누릅니다.
@@ -211,7 +288,7 @@ python run.py
 
 ---
 
-## 5. 수업 따라하기
+## 2. 수업 따라하기
 
 수업 시간에는 아래 순서대로 진행합니다. 각 단계 끝의 **✔ 확인**이 보이면 다음 단계로 넘어갑니다.
 
@@ -269,17 +346,17 @@ python run.py
 ### 실습 5. 내려받아 Colab에서 돌려 보기 (10분)
 
 1. **코드** 탭에서 **.ipynb (Colab)** 로 내려받습니다.
-2. 아래 [6. 만든 코드 쓰기](#6-만든-코드-쓰기)를 따라 Colab에서 실행합니다.
+2. 아래 [3. 만든 코드 쓰기](#3-만든-코드-쓰기)를 따라 Colab에서 실행합니다.
 3. **API 교체** 탭을 보면서, 실제 사내 API를 붙인다면 어느 함수를 바꿔야 하는지 확인합니다.
 
 ✔ 확인: Colab에서 마지막 셀까지 실행되고 결과가 나온다.
 
 ---
 
-## 6. 만든 코드 쓰기
+## 3. 만든 코드 쓰기
 
 **Colab에서 (.ipynb)**
-1. https://colab.research.google.com → **파일 → 노트북 업로드**로 받은 `.ipynb`를 엽니다.
+1. https://colab.research.google.com → **파일 → 노트북 업로드**로 받은 `.ipynb`를 엽니다. (방법 A로 앱을 켠 Colab과는 **다른 새 노트북**으로 엽니다.)
 2. 왼쪽 열쇠 아이콘(보안 비밀)에 `OPENAI_API_KEY`(Claude면 `ANTHROPIC_API_KEY`)를 등록하고 **노트북 액세스**를 켭니다.
 3. 위에서부터 셀을 차례로 실행합니다.
 
@@ -301,7 +378,7 @@ python 받은파일.py
 
 ---
 
-## 7. 수업 개념 읽기와 AI 튜터
+## 4. 수업 개념 읽기와 AI 튜터
 
 왼쪽 **수업 개념**을 누르면 1주차(LangChain) 6개, 2주차(LangGraph) 9개 개념이 카드로 나옵니다. 카드를 누르면 그 개념을 한 페이지로 읽습니다.
 
@@ -322,30 +399,50 @@ python 받은파일.py
 
 ---
 
-## 8. 문제 해결
+## 5. 문제 해결
+
+### Colab (방법 A)
 
 | 증상 | 해결 |
 |---|---|
-| `winget`을 찾을 수 없음 (`'winget'은(는) ... 아닙니다` / `The term 'winget' is not recognized`) | Microsoft Store에서 **앱 설치 관리자(App Installer)** 를 업데이트한 뒤 VS Code를 다시 엽니다. 회사 PC라 막혀 있으면 https://www.python.org/downloads/ 에서 설치 파일을 받아 실행하고, 첫 화면 아래 **Add python.exe to PATH**를 **꼭 체크**한 뒤 **Install Now**를 누릅니다. |
-| 설치했는데 `python --version`에서 Microsoft Store가 열리거나 "Python was not found" | VS Code를 **완전히 닫았다가 다시** 엽니다(1-5). 그래도 같으면 컴퓨터를 재시작합니다. 그래도 같으면 Windows **설정 → 앱 → 고급 앱 설정 → 앱 실행 별칭**에서 `python.exe`, `python3.exe` 두 개를 **끔**으로 바꿉니다. |
-| `git`을 찾을 수 없음 | Git 설치 후 VS Code를 다시 열었는지 확인합니다. Git 설치가 안 되면 2번의 **방법 B(ZIP)** 로 받습니다. |
-| "Python 3.10 이상이 필요합니다" | 1-3의 명령어로 Python 3.12를 설치하고 VS Code를 다시 엽니다. |
+| 링크를 눌렀는데 빈 화면, 403, 또는 로그인 화면이 나옴 | Colab과 **같은 브라우저, 같은 Google 계정**으로 열어야 합니다. 시크릿 창이나 다른 브라우저에서는 열리지 않습니다. 3단계 셀을 다시 실행해 새 링크를 누릅니다. |
+| 3단계에서 `NameError: name 'APP_DIR' is not defined` | 런타임이 새로 시작된 상태입니다. 1단계부터 다시 실행합니다. |
+| 3단계에서 "앱을 켜지 못했습니다" | 1단계 셀을 다시 실행한 뒤 3단계를 실행합니다. 그래도 같으면 셀 아래에 나온 기록을 강사에게 보여 줍니다. |
+| 앱 화면에 "앱 서버에 연결하지 못했습니다" | Colab 런타임이 끊겼습니다. Colab 탭으로 돌아가 1단계부터 다시 실행하고 새 링크로 엽니다. |
+| AI 답이 조금씩 나오지 않고 한꺼번에 나옴 | Colab을 거쳐 화면에 전달되는 방식 때문에 그럴 수 있습니다. 기다리면 결과가 나옵니다. |
+
+### Windows + VS Code (방법 B)
+
+| 증상 | 해결 |
+|---|---|
+| `winget`을 찾을 수 없음 (`'winget'은(는) ... 아닙니다` / `The term 'winget' is not recognized`) | Microsoft Store에서 **앱 설치 관리자(App Installer)** 를 업데이트한 뒤 VS Code를 다시 엽니다. 회사 PC라 막혀 있으면 https://www.python.org/downloads/ 에서 설치 파일을 받아 실행하고, 첫 화면 아래 **Add python.exe to PATH**를 **꼭 체크**한 뒤 **Install Now**를 누릅니다. 그래도 어려우면 **방법 A(Colab)** 를 씁니다. |
+| 설치했는데 `python --version`에서 Microsoft Store가 열리거나 "Python was not found" | VS Code를 **완전히 닫았다가 다시** 엽니다(B-5). 그래도 같으면 컴퓨터를 재시작합니다. 그래도 같으면 Windows **설정 → 앱 → 고급 앱 설정 → 앱 실행 별칭**에서 `python.exe`, `python3.exe` 두 개를 **끔**으로 바꿉니다. |
+| `git`을 찾을 수 없음 | Git 설치 후 VS Code를 다시 열었는지 확인합니다. Git 설치가 안 되면 B-6의 **② ZIP으로 받기**를 씁니다. |
+| "Python 3.10 이상이 필요합니다" | B-3의 명령어로 Python 3.12를 설치하고 VS Code를 다시 엽니다. |
 | "패키지 설치에 실패했습니다" | 인터넷 연결을 확인합니다. 사내망이면 프록시가 필요할 수 있습니다. PowerShell이면 `$env:HTTPS_PROXY="http://프록시주소:포트"`, cmd면 `set HTTPS_PROXY=http://프록시주소:포트`를 입력한 뒤 다시 `python run.py`. 다시 실행하면 이어서 설치합니다. |
 | 브라우저가 안 열림 | 터미널에 나온 주소(`http://127.0.0.1:8765` 등)를 브라우저에 직접 입력합니다. 8765가 이미 쓰이고 있으면 8766처럼 다른 번호가 나오니 터미널에 나온 주소를 그대로 씁니다. |
 | "앱 서버에 연결하지 못했습니다" | 앱이 꺼졌습니다(터미널을 닫았거나 `Ctrl+C`를 눌렀음). 앱 폴더에서 `python run.py`를 다시 실행합니다. |
+| 처음부터 다시 설치하고 싶음 | 앱을 끄고 폴더 안의 `.venv` 폴더를 지운 뒤 다시 실행합니다. |
+
+### 공통 (앱 사용 중)
+
+| 증상 | 해결 |
+|---|---|
 | "API Key가 올바르지 않습니다" | 설정에서 키를 다시 붙여 넣고 **연결 확인**을 누릅니다. 앞뒤 공백이 들어가지 않았는지 확인합니다. |
 | "모델을 찾을 수 없습니다" / "권한이 없습니다" | 설정에서 **연결 확인**을 눌러 내 키로 쓸 수 있는 모델 목록을 다시 불러와 고릅니다. |
 | "AI 서버에 연결하지 못했습니다" | 인터넷 연결, 사내망이면 OpenAI·Anthropic 접속이 허용되는지 확인합니다. |
 | 실행이 오래 멈춰 있음 | 180초 동안 진행이 없으면 자동으로 멈춥니다. **중지** 후 다시 실행합니다. |
 | 코드에 "확인할 문제"가 남음 | 대화창에 문제를 적어 설계를 고치거나 **코드 다시 만들기**를 누릅니다. |
-| 처음부터 다시 설치하고 싶음 | 앱을 끄고 폴더 안의 `.venv` 폴더를 지운 뒤 다시 실행합니다. |
 
 ---
 
-## 9. 알아 두기
+## 6. 알아 두기
 
-- **API Key, 만든 프로젝트, 튜터 대화는 이 컴퓨터에만 저장됩니다** (`data/` 폴더). 이 폴더는 git에 올라가지 않습니다. 키는 고른 AI 회사(OpenAI 또는 Anthropic)로만 전송됩니다.
-- 앱은 `127.0.0.1`(내 컴퓨터)에서만 열려 있어 다른 사람이 접속할 수 없습니다.
+- **API Key, 만든 프로젝트, 튜터 대화가 저장되는 곳**
+  - 방법 A(Colab): Colab 런타임 안(`data/` 폴더). 런타임이 끝나면 사라집니다.
+  - 방법 B(내 컴퓨터): 앱 폴더 안의 `data/` 폴더. 이 폴더는 git에 올라가지 않습니다.
+  - 키는 고른 AI 회사(OpenAI 또는 Anthropic)로만 전송됩니다.
+- 앱은 `127.0.0.1`에서만 열려 있어 다른 사람이 접속할 수 없습니다. Colab에서도 앱 주소는 내 Google 계정으로 로그인한 브라우저에서만 열립니다.
 - 설계 대화, 코드 만들기, 실행, 튜터 질문은 모두 API 요금이 듭니다. 작은 모델을 고르면 실습 한 번에 드는 비용이 적습니다.
 - AI가 만든 코드는 실습용입니다. 실제 업무에 쓰기 전에는 반드시 담당 부서의 검토를 받으세요.
 
@@ -357,6 +454,7 @@ python 받은파일.py
 
 ```
 KB-agent-builder/
+├── colab_start.ipynb     Colab 시작 노트북 (방법 A: 설치 → 앱 켜기 → proxyPort 링크)
 ├── start_windows.bat / start_mac.command / start.sh   더블클릭 실행 파일
 ├── run.py                가상환경(.venv) 준비 → 패키지 설치 → 서버 실행 → 브라우저 열기
 ├── requirements.txt
@@ -383,6 +481,7 @@ KB-agent-builder/
 └── data/                 (자동 생성) 설정, 프로젝트, 튜터 대화 — git에 올리지 않음
 ```
 
+- Colab(방법 A)에서는 가상환경을 만들지 않고 Colab의 Python에 바로 설치한 뒤, `uvicorn app.main:app`을 백그라운드로 켜고 `google.colab.kernel.proxyPort`로 접속 링크를 만듭니다. 이 링크는 노트북을 연 Google 계정의 브라우저에서만 열립니다. ngrok 같은 공개 터널은 쓰지 마세요(앱에 API Key가 들어 있고 코드를 실행할 수 있습니다).
 - 수업 범위를 바꾸려면 `app/course_scope.py`를 고칩니다. 설계 대화 지시문, 코드 작성 지시문, 코드 검사가 모두 이 파일을 기준으로 합니다.
 - 수업 노트북을 고쳤다면 튜터 자료를 다시 만듭니다. 출력(실행 결과)과 그림은 빼고 마크다운·코드만 담습니다.
   ```bash
